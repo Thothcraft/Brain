@@ -154,8 +154,29 @@ class ResendVerificationRequest(BaseModel):
             raise ValueError('Enter a valid email address')
         return cleaned
 
+def _google_only() -> None:
+    """Independent username/password auth was removed — Google sign-in only."""
+    raise HTTPException(
+        status_code=410,
+        detail="Independent accounts are retired. Sign in with Google.",
+    )
+
+
 @router.get('/registration-status', summary="Email registration capability")
 async def registration_status() -> Dict[str, Any]:
+    # Keep the shape clients poll before sign-up, but registration is
+    # Google-only now — email signup is permanently disabled.
+    return {
+        "account_registration_available": False,
+        "email_registration_configured": False,
+        "email_verification_check_configured": False,
+        "local_registration_fallback_enabled": False,
+        "google_signin_only": True,
+        "redirect_url": os.getenv("SUPABASE_EMAIL_REDIRECT_URL", "https://portal-three-rho.vercel.app/auth?verified=1"),
+    }
+
+
+def _legacy_registration_status() -> Dict[str, Any]:
     provider_configured = bool(os.getenv("SUPABASE_URL") and _supabase_signup_key())
     return {
         "account_registration_available": provider_configured or _local_registration_fallback_enabled(),
@@ -198,6 +219,7 @@ async def login_for_access_token(
     Raises:
         HTTPException: 401 if credentials are invalid
     """
+    _google_only()
     try:
         log_request_start("POST", "/token", None)
         
@@ -327,6 +349,7 @@ async def register_user(
     Raises:
         HTTPException: 400 if user already exists
     """
+    _google_only()
     try:
         log_request_start("POST", "/register", None)
         
@@ -482,6 +505,7 @@ async def logout(
 
 @router.post('/resend-verification', summary="Resend signup verification email")
 async def resend_verification(payload: ResendVerificationRequest) -> Dict[str, Any]:
+    _google_only()
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     anon_key = _supabase_signup_key()
     if not supabase_url or not anon_key:

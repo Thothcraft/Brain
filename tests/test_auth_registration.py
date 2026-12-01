@@ -3,7 +3,13 @@ from unittest import mock
 
 from fastapi import HTTPException
 
-from server.endpoints.auth_endpoints import RegisterRequest, register_user, registration_status
+from server.endpoints.auth_endpoints import (
+    RegisterRequest,
+    ResendVerificationRequest,
+    register_user,
+    registration_status,
+    resend_verification,
+)
 
 
 class _Query:
@@ -15,34 +21,20 @@ class _Query:
 
 
 class _Database:
-    def __init__(self):
-        self.user = None
-
     def query(self, model):
         return _Query()
 
-    def add(self, user):
-        self.user = user
 
-    def commit(self):
-        self.user.userId = 42
-
-    def rollback(self):
-        pass
-
-    def refresh(self, user):
-        pass
+def _expect_gone(coro):
+    try:
+        asyncio.run(coro)
+    except HTTPException as exc:
+        assert exc.status_code == 410
+    else:
+        raise AssertionError("expected 410 Gone — independent auth is retired")
 
 
-class _Response:
-    status_code = 402
-
-    def json(self):
-        return {"code": "overdue_payment", "message": "project is restricted"}
-
-
-def test_service_restriction_falls_back_to_username_registration():
-    database = _Database()
+def test_register_is_gone_google_only():
     payload = RegisterRequest(username="new-user", email="new@example.com", password="secret1")
     environment = {
         "SUPABASE_URL": "https://example.supabase.co",
@@ -50,41 +42,25 @@ def test_service_restriction_falls_back_to_username_registration():
         "ALLOW_LOCAL_REGISTRATION_FALLBACK": "true",
     }
 
-    with mock.patch.dict("os.environ", environment, clear=True), \
-         mock.patch("server.endpoints.auth_endpoints.requests.post", return_value=_Response()), \
-         mock.patch("server.auth.get_password_hash", return_value="hashed"):
-        result = asyncio.run(register_user(payload, db=database))
-
-    assert result["success"] is True
-    assert result["verification_required"] is False
-    assert result["email_verification_available"] is False
-    assert "sign in with your username" in result["message"]
-    assert database.user.supabase_auth_user_id is None
-    assert database.user.email_verified is False
+    with mock.patch.dict("os.environ", environment, clear=True):
+        _expect_gone(register_user(payload, db=_Database()))
 
 
-def test_service_restriction_is_503_when_fallback_is_disabled():
-    payload = RegisterRequest(username="new-user", email="new@example.com", password="secret1")
+def test_resend_verification_is_gone_google_only():
     environment = {
         "SUPABASE_URL": "https://example.supabase.co",
         "SUPABASE_ANON_KEY": "public-key",
-        "ALLOW_LOCAL_REGISTRATION_FALLBACK": "false",
     }
 
-    with mock.patch.dict("os.environ", environment, clear=True), \
-         mock.patch("server.endpoints.auth_endpoints.requests.post", return_value=_Response()):
-        try:
-            asyncio.run(register_user(payload, db=_Database()))
-        except HTTPException as exc:
-            assert exc.status_code == 503
-        else:
-            raise AssertionError("Expected registration to reject a restricted provider")
+    with mock.patch.dict("os.environ", environment, clear=True):
+        _expect_gone(resend_verification(ResendVerificationRequest(email="new@example.com")))
 
 
-def test_registration_status_advertises_local_fallback():
+def test_registration_status_reports_google_only():
     with mock.patch.dict("os.environ", {"ALLOW_LOCAL_REGISTRATION_FALLBACK": "true"}, clear=True):
         result = asyncio.run(registration_status())
 
-    assert result["account_registration_available"] is True
+    assert result["account_registration_available"] is False
     assert result["email_registration_configured"] is False
-    assert result["local_registration_fallback_enabled"] is True
+    assert result["local_registration_fallback_enabled"] is False
+    assert result["google_signin_only"] is True

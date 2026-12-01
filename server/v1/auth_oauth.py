@@ -37,7 +37,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlencode, urlparse
 
 import requests
-from fastapi import APIRouter, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from server.config import settings
@@ -68,8 +68,13 @@ def _unb64(s: str) -> bytes:
 def _unquote(value: str) -> str:
     v = value.strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        return v[1:-1].strip()
-    return v
+        v = v[1:-1].strip()
+        return v
+    if v and v[0] in "\"'":
+        v = v[1:]
+    if v and v[-1] in "\"'":
+        v = v[:-1]
+    return v.strip()
 
 
 def _client_id() -> str:
@@ -181,7 +186,14 @@ def _finish_callback(code: str, flow: Dict[str, Any]) -> str:
         logger.info(
             "[auth] google token exchange rejected: %s %s",
             resp.status_code, (resp.text or "")[:300])
-        raise HTTPException(400, "provider rejected the authorization code")
+        try:
+            reason = str((resp.json() or {}).get("error") or "").strip()
+        except Exception:
+            reason = ""
+        detail = "provider rejected the authorization code"
+        if reason:
+            detail = f"{detail} ({reason})"
+        raise HTTPException(400, detail)
     google_id_token = str((resp.json() or {}).get("id_token") or "")
     if not google_id_token:
         raise HTTPException(502, "provider returned no id_token")
@@ -237,6 +249,96 @@ def integrations_callback(code: Optional[str] = None, state: Optional[str] = Non
     if flow is None:
         raise HTTPException(404, "not found")
     return _callback_impl(code, state, error)
+
+
+def _verify_google_id_token(id_token: str) -> Dict[str, Any]:
+    from google.auth.transport import requests as ga_requests
+    from google.oauth2 import id_token as ga_id_token
+    claims = ga_id_token.verify_oauth2_token(
+        id_token, ga_requests.Request(),
+        audience=_client_id(), clock_skew_in_seconds=10)
+    return dict(claims or {})
+
+
+@router.post("/auth/google")
+def google_web_signin(response: Response, id_token: str = Form(...)):
+    """Web sign-in (thothHUB): the page renders Google's button, gets a
+    Google id_token and posts it here. We verify it, upsert the local user
+    by email and issue the same session artifacts as the retired password
+    login (HttpOnly session cookie + bearer token). Google is the only
+    sign-in path — independent account registration was removed."""
+    from datetime import timedelta
+    from sqlalchemy.orm import Session as _Session  # noqa: F401 (typing only)
+    from server.db import get_db as _get_db, User
+    from server.auth import (
+        SESSION_COOKIE_NAME, SESSION_COOKIE_SECURE, SESSION_EXPIRE_DAYS,
+        create_access_token, create_session_token,
+    )
+    db = next(_get_db())
+    try:
+        try:
+            claims = _verify_google_id_token(id_token)
+        except Exception:
+            raise HTTPException(400, "google sign-in failed verification")
+        email = str(claims.get("email") or "").strip().lower()
+        if not email:
+            raise HTTPException(400, "google account has no email")
+
+        user = db.query(User).filter(User.email == email).first()
+        if user is None:
+            base = re.sub(r"[^a-z0-9_]", "_", email.split("@")[0]).strip("_")[:20] or "user"
+            username, i = base, 1
+            while db.query(User).filter(User.username == username).first():
+                i += 1
+                username = f"{base}{i}"
+            user = User(
+                username=username,
+                email=email,
+                email_verified=bool(claims.get("email_verified")),
+                hashed_password="!",
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        elif claims.get("email_verified") and not user.email_verified:
+            user.email_verified = True
+            db.commit()
+
+        access_days = int(os.getenv("ACCESS_TOKEN_EXPIRE_DAYS", "3650"))
+        access_expires = timedelta(days=access_days)
+        access_token = create_access_token(
+            data={
+                "sub": str(user.userId),
+                "username": user.username,
+                "email": user.email,
+                "email_verified": bool(user.email_verified),
+                "role": user.role,
+            },
+            expires_delta=access_expires,
+        )
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=create_session_token(user),
+            max_age=SESSION_EXPIRE_DAYS * 24 * 3600,
+            httponly=True,
+            secure=SESSION_COOKIE_SECURE,
+            samesite="lax",
+            path="/",
+        )
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "expires_in": int(access_expires.total_seconds()),
+            "user_id": user.userId,
+            "username": user.username,
+            "role": user.role,
+            "plan": user.plan or "free",
+        }
+    finally:
+        try:
+            db.close()
+        except Exception:
+            pass
 
 
 @router.post("/auth/token")
