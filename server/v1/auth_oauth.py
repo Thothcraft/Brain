@@ -142,8 +142,8 @@ def authorize(
     """Desktop → Brain → Google. Validates the flow then 302s to consent."""
     if provider != "google":
         raise HTTPException(400, "provider not supported")
-    if not _LOOPBACK_RE.match(redirect_uri or ""):
-        raise HTTPException(400, "redirect_uri must be a loopback http URL")
+    if not _web_redirect_allowed(redirect_uri or ""):
+        raise HTTPException(400, "redirect_uri is not an allowed sign-in target")
     if not (0 < len(state) <= 512):
         raise HTTPException(400, "invalid state")
     if code_challenge_method != "S256" or not _PKCE_RE.match(code_challenge or ""):
@@ -260,10 +260,38 @@ def _verify_google_id_token(id_token: str) -> Dict[str, Any]:
     return dict(claims or {})
 
 
+def _web_redirect_allowed(redirect_uri: str) -> bool:
+    """Web sign-in targets: the hub origin(s) from GOOGLE_WEB_REDIRECT_URIS
+    (comma-separated allowlist, e.g. 'https://hub.thothcraft.com') plus
+    localhost dev. Unlike Google's own redirect URIs these are browser
+    navigation targets, so they don't need Google-console registration."""
+    if not redirect_uri:
+        return False
+    if _LOOPBACK_RE.match(redirect_uri):
+        return True
+    allowed = {o.strip().rstrip("/")
+               for o in os.getenv("GOOGLE_WEB_REDIRECT_URIS", "").split(",")
+               if o.strip()}
+    try:
+        u = urlparse(redirect_uri)
+    except Exception:
+        return False
+    if u.scheme != "https":
+        return False
+    origin = f"{u.scheme}://{u.netloc}"
+    return origin in allowed or u.netloc == "localhost" or u.netloc == "127.0.0.1"
+
+
 @router.post("/auth/google")
-def google_web_signin(response: Response, id_token: str = Form(...)):
-    """Web sign-in (thothHUB): the page renders Google's button, gets a
-    Google id_token and posts it here. We verify it, upsert the local user
+def google_web_signin(
+    response: Response,
+    id_token: str = Form(""),
+    code: str = Form(""),
+    code_verifier: str = Form(""),
+):
+    """Web sign-in (thothHUB): accepts either a Google ``id_token`` (from
+    Google Identity Services) or the broker ``code`` + ``code_verifier``
+    returned to the web redirect_uri. We verify it, upsert the local user
     by email and issue the same session artifacts as the retired password
     login (HttpOnly session cookie + bearer token). Google is the only
     sign-in path — independent account registration was removed."""
@@ -274,6 +302,17 @@ def google_web_signin(response: Response, id_token: str = Form(...)):
         SESSION_COOKIE_NAME, SESSION_COOKIE_SECURE, SESSION_EXPIRE_DAYS,
         create_access_token, create_session_token,
     )
+    if not id_token and code:
+        grant = _unsign(code)
+        if grant is None or int(grant.get("exp") or 0) < time.time():
+            raise HTTPException(400, "invalid or expired code")
+        digest = _b64(hashlib.sha256(code_verifier.encode()).digest())
+        if not hmac.compare_digest(digest, str(grant.get("c") or "")):
+            raise HTTPException(400, "PKCE verification failed")
+        id_token = str(grant.get("idt") or "")
+    if not id_token:
+        raise HTTPException(400, "id_token or code is required")
+
     db = next(_get_db())
     try:
         try:
