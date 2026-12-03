@@ -160,13 +160,21 @@ intelligence — canonical authority under the locked invariants),
 
 ## 10. Known baseline failures & doc-vs-runtime conflicts
 
+Baseline re-run on gad-c 2026-12-03 (uv, CPython 3.12.16, latest-resolved
+deps — `requirements.txt` is unpinned `>=`):
+**5 failed / 215 passed / 2 skipped**. Docker not required.
+
 | # | Item | Class | Disposition |
 |---|---|---|---|
-| K1 | `test_ws_event_frames_and_room_cache` | `[stale]` recorded fail | Agent 1 re-runs; if still failing → baseline failure, triage owner Agent 2 |
-| K2 | `test_bundle_capabilities_reflect_live_sensors` | `[doc]` known-fail | same |
+| K1 | `test_ws_event_frames_and_room_cache` | `[stale]` recorded fail (Windows path evidence) | **PASSES on Linux/py3.12** — classified env-specific, not a baseline failure |
+| K2 | `test_bundle_capabilities_reflect_live_sensors` | `[live]` confirmed fail | real defect: occupancy capability returns `unavailable` with live IMU evidence present — impl commit `ca984db5` (require live calibrated evidence) vs test expectations; triage Agent 2 |
 | K3 | Two tunnel designs (node_ws vs edge tunnel) | `[repo]` conflict | resolved DECISIONS D1 |
+| K3b | `test_repeated_identical_builds_are_stable` | `[live]` new | context_builder seed edge count 5≠6 — same cluster |
+| K3c | `test_seed_creates_ownership_and_placement_edges` | `[live]` new | same cluster (seed_devices edges) |
+| K3d | `test_seed_placement_follows_owner_place` | `[live]` new | same cluster |
+| K3e | `test_automation.py::test_engine_whispy_expr_condition` | `[live]` new | whispy `when.expr` rule evaluation defect |
 | K4 | HS256 vs RS256 JWT | `[repo]` pending migration | DECISIONS D2 |
 | K5 | Task dir layout (node vs target spec) | `[repo]` conflict | DECISIONS D3 |
 | K6 | Supabase storage still live | `[repo]+[doc]` | DECISIONS D4 |
 | K7 | Necklace IMU claims in old docs | `[doc]` conflict | resolved by ble-contract: necklace record-only, watch is IMU source |
-| K8 | Legacy Firebase auth path vs Google-only | `[repo]` | DECISIONS D5 |
+| K8 | Legacy Firebase auth path vs Google-only | `[repo]` | DECISIONS D5/D14 |
