@@ -1,0 +1,396 @@
+......................F.............................................. [ 31%]
+........F.F...................FF........................................ [ 64%]
+........................................................................ [ 96%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+______________________ test_engine_whispy_expr_condition _______________________
+
+    def test_engine_whispy_expr_condition():
+        """``when.expr`` runs whispy's rule language over a flattened view
+        of live states — ``proximity.v1 {distance_m: 4.2}`` exposes
+        ``proximity_v1_distance_m``."""
+        fired = []
+        engine = AutomationEngine(
+            actuate=lambda aid, cmd: fired.append((aid, cmd))
+            or {"status": "succeeded"})
+        engine.add_rule({
+            "name": "watch-near",
+            "when": {"expr": "proximity_v1_distance_m < 10"},
+            "then": {"actuator_id": "light-1", "operation": "set_color",
+                     "params": {"rgb": [0, 255, 0]}}})
+        near = {"states": [{"key": "proximity.v1",
+                            "value": {"distance_m": 4.2, "rssi": -55}}]}
+>       assert len(engine.evaluate(near)) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = evaluate({'states': [{'key': 'proximity.v1', 'value': {'distance_m': 4.2, 'rssi': -55}}]})
+E        +      where evaluate = <server.automation.AutomationEngine object at 0x716c4c2d6480>.evaluate
+
+tests/test_automation.py:135: AssertionError
+----------------------------- Captured stderr call -----------------------------
+WARNING:server.automation:when.expr set but whispy is unavailable
+------------------------------ Captured log call -------------------------------
+WARNING  server.automation:automation.py:158 when.expr set but whispy is unavailable
+________________ test_bundle_capabilities_reflect_live_sensors _________________
+
+db = (<sqlalchemy.orm.session.Session object at 0x716c45c67a40>, sessionmaker(class_='Session', bind=Engine(sqlite://), autoflush=True, expire_on_commit=False))
+
+    def test_bundle_capabilities_reflect_live_sensors(db):
+        """Occupancy is answerable via live BLE evidence; with no evidence
+        the task is unavailable and names what would enable it."""
+        session, _ = db
+        bundle = cb.build_bundle(session, 1, T0)
+        cap = {c["task"]: c for c in bundle["capabilities"]}
+        assert cap["occupancy"]["status"] == "unavailable"
+        assert "radar" in cap["occupancy"]["missing"]
+        _evidence(session, n=3, key="radio.ble.v1")
+        session.add(ContextEvidence(
+            user_id=1, evidence_key="imu.v1", device_id="dev-1",
+            value=json.dumps({"acc_std": 0.02}), timestamp=T0))
+        session.commit()
+        bundle = cb.build_bundle(session, 1, T0)
+        cap = {c["task"]: c for c in bundle["capabilities"]}
+>       assert cap["occupancy"]["status"] == "available"
+E       AssertionError: assert 'unavailable' == 'available'
+E         
+E         - available
+E         + unavailable
+E         ? ++
+
+tests/test_context_builder.py:190: AssertionError
+__________________ test_repeated_identical_builds_are_stable ___________________
+
+db = (<sqlalchemy.orm.session.Session object at 0x716c45f097c0>, sessionmaker(class_='Session', bind=Engine(sqlite://), autoflush=True, expire_on_commit=False))
+
+    def test_repeated_identical_builds_are_stable(db):
+        session, _ = db
+        for i in range(4):
+            cb.run_build(session, 1, now=T0 + i * 60, llm=lambda b: _proposal())
+        # 3 proposal edges + seeded anchors: owner→home, dev-1 owned_by,
+        # dev-1 located_in assumption (ended once the proposal places it).
+>       assert session.query(ContextRelationship).count() == 6
+E       assert 5 == 6
+E        +  where 5 = count()
+E        +    where count = <sqlalchemy.orm.query.Query object at 0x716c45b2e390>.count
+E        +      where <sqlalchemy.orm.query.Query object at 0x716c45b2e390> = query(ContextRelationship)
+E        +        where query = <sqlalchemy.orm.session.Session object at 0x716c45f097c0>.query
+
+tests/test_context_builder.py:229: AssertionError
+_______________ test_seed_creates_ownership_and_placement_edges ________________
+
+db = (<sqlalchemy.orm.session.Session object at 0x716c444b74d0>, sessionmaker(class_='Session', bind=Engine(sqlite://), autoflush=True, expire_on_commit=False))
+
+    def test_seed_creates_ownership_and_placement_edges(db):
+        """Every registry device gets owned_by -> person:owner (registry
+        fact) and located_in -> the owner's place (low-confidence
+        assumption) — real editable map edges, not prompt assertions."""
+        session, _ = db
+        cb.seed_devices(session, 1, T0)
+        by = {(r.subject, r.predicate): r
+              for r in session.query(ContextRelationship).all()}
+        own = by[("device:dev-1", "owned_by")]
+        assert own.object == "person:owner"
+        assert own.source == "registry"
+>       loc = by[("device:dev-1", "located_in")]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: ('device:dev-1', 'located_in')
+
+tests/test_context_builder.py:550: KeyError
+___________________ test_seed_placement_follows_owner_place ____________________
+
+db = (<sqlalchemy.orm.session.Session object at 0x716c4434c830>, sessionmaker(class_='Session', bind=Engine(sqlite://), autoflush=True, expire_on_commit=False))
+
+    def test_seed_placement_follows_owner_place(db):
+        """Assumption placement migrates with the owner's located_in — a
+        move inferred upstream re-places every assumed device."""
+        session, _ = db
+        cb.seed_devices(session, 1, T0)
+        session.add(ContextRelationship(
+            user_id=1, subject="person:owner", predicate="located_in",
+            object="place:office", valid_from=T0, confidence=0.9,
+            source="context-builder"))
+        session.commit()
+        cb.seed_devices(session, 1, T0 + 60)
+>       assert [r.object for r in _active_rel(
+            session, "device:dev-1", "located_in")] == ["place:office"]
+E       AssertionError: assert [] == ['place:office']
+E         
+E         Right contains one more item: 'place:office'
+E         Use -v to get more diff
+
+tests/test_context_builder.py:567: AssertionError
+=============================== warnings summary ===============================
+server/endpoints/models.py:17
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:17: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:60
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:60: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:85
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:85: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:91
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:91: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('ip_address')
+
+server/endpoints/models.py:108
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:108: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:119
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:119: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('code')
+
+server/endpoints/models.py:132
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:132: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('status')
+
+server/endpoints/models.py:139
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:139: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('battery_level')
+
+server/endpoints/models.py:155
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:155: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:161
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:161: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('data')
+
+server/endpoints/models.py:169
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:169: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('data_type')
+
+server/endpoints/models.py:196
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:196: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('filename')
+
+server/endpoints/models.py:209
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:209: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('content')
+
+server/endpoints/models.py:215
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:215: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('device_id')
+
+server/endpoints/models.py:229
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:229: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('username')
+
+server/endpoints/models.py:235
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:235: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('password')
+
+server/endpoints/models.py:247
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:247: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('username')
+
+server/endpoints/models.py:253
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:253: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('password')
+
+server/endpoints/models.py:259
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:259: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('email')
+
+server/endpoints/models.py:294
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/models.py:294: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('query')
+
+server/config.py:10
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/config.py:10: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class Settings(BaseSettings):
+
+server/endpoints/auth_endpoints.py:68
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:68: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('username')
+
+server/endpoints/auth_endpoints.py:74
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:74: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('password')
+
+server/endpoints/auth_endpoints.py:86
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:86: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('username')
+
+server/endpoints/auth_endpoints.py:92
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:92: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('password')
+
+server/endpoints/auth_endpoints.py:98
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:98: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('email')
+
+server/endpoints/auth_endpoints.py:138
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:138: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('username')
+
+server/endpoints/auth_endpoints.py:150
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/auth_endpoints.py:150: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator('email')
+
+tests/test_actuator_relay.py: 5 warnings
+tests/test_automation.py: 50 warnings
+tests/test_chat.py: 150 warnings
+tests/test_context.py: 53 warnings
+tests/test_context_builder.py: 626 warnings
+tests/test_context_infer.py: 154 warnings
+tests/test_event_stream.py: 12 warnings
+tests/test_faces.py: 9 warnings
+tests/test_inference_auth.py: 29 warnings
+tests/test_node_channel.py: 23 warnings
+tests/test_observations.py: 22 warnings
+tests/test_privacy_billing.py: 17 warnings
+tests/test_spatial.py: 26 warnings
+tests/test_storage.py: 7 warnings
+tests/test_v1_api.py: 56 warnings
+  /home/gad/.cache/uv/archive-v0/MZz61Iq78bbyFdCN/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4362: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+tests/test_automation.py::test_notify_actuator_publishes_event
+tests/test_automation.py::test_evaluate_fires_against_current_context
+tests/test_automation.py::test_then_list_fans_out_multiple_actions
+tests/test_automation.py::test_then_list_fans_out_multiple_actions
+tests/test_event_stream.py::test_prediction_event_projects_to_context_and_rules
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/actuation.py:121: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = now or datetime.utcnow()
+
+tests/test_automation.py: 8 warnings
+tests/test_event_stream.py: 2 warnings
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/automation.py:388: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    state.last_fired_at = (datetime.utcfromtimestamp(fired_ts)
+
+tests/test_device_pairing.py::test_device_can_start_and_account_can_claim_pairing
+tests/test_device_pairing.py::test_active_device_requires_its_current_token_to_start_repairing
+tests/test_device_pairing.py::test_active_device_can_start_repairing_with_its_current_token
+tests/test_device_pairing.py::test_stale_device_can_recover_when_its_previous_token_expired
+tests/test_device_pairing.py::test_stale_device_can_recover_with_the_intended_new_account_token
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/device_endpoints.py:791: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_device_pairing.py::test_device_can_start_and_account_can_claim_pairing
+tests/test_device_pairing.py::test_fresh_physical_pairing_moves_an_existing_device_to_the_new_account
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/device_endpoints.py:945: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_device_pairing.py::test_only_initiating_device_receives_paired_token
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:203: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    expires_at=datetime.utcnow() + timedelta(minutes=5),
+
+tests/test_device_pairing.py::test_only_initiating_device_receives_paired_token
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/device_endpoints.py:896: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    if expires_at <= datetime.utcnow():
+
+tests/test_device_pairing.py::test_fresh_physical_pairing_moves_an_existing_device_to_the_new_account
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:216: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_device_pairing.py::test_active_device_requires_its_current_token_to_start_repairing
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:279: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_seen=datetime.utcnow(),
+
+tests/test_device_pairing.py::test_active_device_can_start_repairing_with_its_current_token
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:301: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_seen=datetime.utcnow(),
+
+tests/test_device_pairing.py::test_stale_device_can_recover_when_its_previous_token_expired
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:329: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_seen=datetime.utcnow() - timedelta(minutes=5),
+
+tests/test_device_pairing.py::test_stale_device_can_recover_with_the_intended_new_account_token
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_device_pairing.py:349: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_seen=datetime.utcnow() - timedelta(minutes=5),
+
+tests/test_node_channel.py: 17 warnings
+tests/test_privacy_billing.py: 23 warnings
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/auth.py:202: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=15))
+
+tests/test_node_channel.py: 8 warnings
+tests/test_privacy_billing.py: 2 warnings
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:186: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    {"online": online, "last_seen": datetime.utcnow()})
+
+tests/test_node_channel.py::test_ws_relay_roundtrip_and_usage
+tests/test_node_channel.py::test_ws_event_frames_and_room_cache
+tests/test_node_channel.py::test_ws_event_frames_and_room_cache
+tests/test_node_channel.py::test_observation_batch_gets_persistence_ack
+tests/test_node_channel.py::test_room_put_writes_through
+tests/test_privacy_billing.py::test_e2e_relay_roundtrip_and_offline
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:196: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    {"last_seen": datetime.utcnow()})
+
+tests/test_node_channel.py::test_events_and_usage_rest_fallback
+tests/test_node_channel.py::test_events_and_usage_rest_fallback
+tests/test_node_channel.py::test_rest_uplink_marks_device_online
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:1010: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    target.last_seen = datetime.utcnow()
+
+tests/test_node_channel.py::test_events_and_usage_rest_fallback
+tests/test_node_channel.py::test_rest_uplink_marks_device_online
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:1172: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    target.last_seen = datetime.utcnow()
+
+tests/test_node_channel.py::test_calibrations_upsert_and_list
+tests/test_node_channel.py::test_calibrations_upsert_and_list
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:1215: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    target.last_seen = datetime.utcnow()
+
+tests/test_node_channel.py::test_calibrations_upsert_and_list
+tests/test_node_channel.py::test_calibrations_upsert_and_list
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/node_ws.py:1235: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    row.updated_at = datetime.utcnow()
+
+tests/test_privacy_billing.py::test_usage_report_idempotent_and_caps
+tests/test_privacy_billing.py::test_usage_report_idempotent_and_caps
+tests/test_privacy_billing.py::test_usage_report_idempotent_and_caps
+tests/test_privacy_billing.py::test_export_and_delete
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/plans.py:201: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    row.updated_at = datetime.utcnow()
+
+tests/test_privacy_billing.py::test_export_and_delete
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/v1/privacy.py:93: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return {"format": "thothcraft.brain-export/v1", "exported_at": datetime.utcnow().isoformat(),
+
+tests/test_spatial.py::test_space_state_occupied
+tests/test_spatial.py::test_space_state_occupied
+tests/test_spatial.py::test_space_state_empty
+tests/test_spatial.py::test_space_state_uses_live_radar_occupancy_state
+tests/test_spatial.py::test_live_radar_empty_state_supersedes_old_capture_label
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/endpoints/spatial_endpoints.py:174: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow().timestamp()
+
+tests/test_v1_api.py: 15 warnings
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_v1_api.py:39: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    last_seen=datetime.utcnow() - timedelta(hours=2)))
+
+tests/test_v1_api.py::test_v1_devices_includes_offline
+tests/test_v1_api.py::test_v1_devices_includes_offline
+tests/test_v1_api.py::test_v1_devices_tenant_isolation
+tests/test_v1_api.py::test_v1_devices_tenant_isolation
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/db.py:491: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    age = (datetime.utcnow() - self.last_seen).total_seconds()
+
+tests/test_v1_api.py::test_v1_stream_cursor_scans_all_minutes
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/tests/test_v1_api.py:144: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    base = datetime.utcnow()
+
+tests/test_v1_api.py::test_v1_automation_key_scope_enforced
+tests/test_v1_api.py::test_v1_automation_key_scope_enforced
+tests/test_v1_api.py::test_v1_automation_key_scope_enforced
+tests/test_v1_api.py::test_v1_automation_key_scope_enforced
+  /home/gad/Desktop/thothcraft/team/wt-omi-absorb/server/auth.py:392: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    key.last_used_at = datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_automation.py::test_engine_whispy_expr_condition - Assertio...
+FAILED tests/test_context_builder.py::test_bundle_capabilities_reflect_live_sensors
+FAILED tests/test_context_builder.py::test_repeated_identical_builds_are_stable
+FAILED tests/test_context_builder.py::test_seed_creates_ownership_and_placement_edges
+FAILED tests/test_context_builder.py::test_seed_placement_follows_owner_place
+5 failed, 215 passed, 2 skipped, 1395 warnings, 3 subtests passed in 12.02s
+exit=1

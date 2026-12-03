@@ -1,0 +1,94 @@
+........................................................................ [ 49%]
+......s.sF.............................................................. [ 98%]
+..                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_demo2_orchestration_capture_and_stt ___________________
+
+    def test_demo2_orchestration_capture_and_stt():
+        """Speaker.execute → capture_window → whisper-stt (stubbed backend)."""
+        speaker_adapter = _SpeakerAdapter()
+        dev = LocalDevice(device_id="laptop-01", drivers={}, adapters={
+            "test-mic": _MicAdapter()},
+            actuator_adapters={"test-speaker": speaker_adapter})
+        try:
+            speaker = dev.actuator("speaker")
+            mic = dev.sensor("microphone")
+    
+            session = whispy.capture_window(mic, pre_roll=0.05)
+            session.start()
+            result = speaker.execute(whispy.Speak("test seven"))
+            assert result.status is ActionStatus.SUCCEEDED
+            window = session.finish(post_roll=0.1)
+    
+            assert speaker_adapter.spoken == ["test seven"]
+            samples = window.samples["microphone-test"]
+            assert len(samples) > 0
+            assert all(s.payload["encoding"] == "pcm_s16le" for s in samples)
+    
+            stt = _whisper_model()
+            # Stub the backend: transcribe returns a fixed transcript.
+            class _Seg:
+                text = "test seven"
+    
+            class _Info:
+                language_probability = 0.99
+    
+            class _FakeModel:
+                def transcribe(self, audio, **kw):
+                    return [_Seg()], _Info()
+    
+            stt._model = _FakeModel()
+            stt._backend = "faster"
+>           pred = stt.predict(window)
+                   ^^^^^^^^^^^^^^^^^^^
+
+tests/test_demo_paths.py:282: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../whispy-model-whisper-stt/whispy_model_whisper_stt/__init__.py:228: in predict
+    audio = self._audio_float(pcm)
+            ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <whispy_model_whisper_stt.WhisperSttModel object at 0x723173635a90>
+pcm = b'\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4...f4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01\xf4\x01'
+
+    def _audio_float(self, pcm: bytes):
+        if np is None:
+>           raise RuntimeError("numpy required for whisper-stt")
+E           RuntimeError: numpy required for whisper-stt
+
+../whispy-model-whisper-stt/whispy_model_whisper_stt/__init__.py:199: RuntimeError
+=============================== warnings summary ===============================
+tests/test_demo_paths.py::test_demo1_pipeline_binding_without_cascade
+  /home/gad/.cache/uv/archive-v0/vnHOIiFm5Xfgc4sd/lib/python3.12/site-packages/_pytest/threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread whispy-stream-video:camera-test
+  
+  Traceback (most recent call last):
+    File "/home/gad/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "/home/gad/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/threading.py", line 1012, in run
+      self._target(*self._args, **self._kwargs)
+    File "/home/gad/Desktop/thothcraft/whispy/packages/whispy/whispy/streams/__init__.py", line 97, in _pump
+      for sample in it:
+                    ^^
+    File "/home/gad/Desktop/thothcraft/whispy/packages/whispy/whispy/devices/local.py", line 67, in stream
+      for sample in handle.stream():
+                    ^^^^^^^^^^^^^^^
+    File "/home/gad/Desktop/thothcraft/whispy/packages/whispy/tests/test_demo_paths.py", line 85, in stream
+      "data": _jpeg_frame(face)},
+              ^^^^^^^^^^^^^^^^^
+    File "/home/gad/Desktop/thothcraft/whispy/packages/whispy/tests/test_demo_paths.py", line 45, in _jpeg_frame
+      cv2 = pytest.importorskip("cv2")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/gad/.cache/uv/archive-v0/vnHOIiFm5Xfgc4sd/lib/python3.12/site-packages/_pytest/outcomes.py", line 271, in importorskip
+      raise skipped
+  Skipped: could not import 'cv2': No module named 'cv2'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_demo_paths.py::test_demo2_orchestration_capture_and_stt - R...
+1 failed, 143 passed, 2 skipped, 1 warning in 7.35s
+exit=1

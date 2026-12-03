@@ -9,4 +9,4 @@ their env/devices exist.
   `contracts/` + `contracts/omi-compat/`; `/v1/conversations/from-segments` for OMI-F4 seeding.
 - Mandatory for release: BR-*, IOT-*, WSP-F1a, MS-1..6, OMI-F1..F6, F11, N1, N2. Tracked: OMI-F7..F10 (`-m tracked`).
 - Do not edit `acceptance/`; spec gaps go to Agent 0.
-- Proposed `test_sha`: the commit adding this file (Agent 0 records in manifest).
+- Proposed `test_sha`: the commit that adds baseline results (Agent 0 records in manifest).
