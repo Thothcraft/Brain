@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/tunnel-frame/v2",
+  "title": "WS /edge/tunnel frames v2 — v1 request/response/ping plus multiplexed streams (SSE + WebSocket) for /v4/listen, /v2/realtime and streaming chat off-LAN",
+  "description": "v1 frames remain valid unchanged. A stream is opened by stream_open (cloud→edge), carries stream_data both ways, and ends with stream_close from either side. Per-frame body ≤ 1 MiB; flow control by credit (stream_credit).",
+  "oneOf": [
+    {"$ref": "tunnel-frame.schema.json"},
+    {
+      "title": "stream_open (cloud→edge)",
+      "type": "object",
+      "required": ["type", "sid", "kind", "path"],
+      "properties": {
+        "type": {"const": "stream_open"},
+        "sid": {"type": "string"},
+        "kind": {"enum": ["sse", "websocket"]},
+        "method": {"enum": ["GET", "POST"]},
+        "path": {"type": "string", "pattern": "^/"},
+        "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+        "body_b64": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    {
+      "title": "stream_accept (edge→cloud)",
+      "type": "object",
+      "required": ["type", "sid", "status"],
+      "properties": {
+        "type": {"const": "stream_accept"},
+        "sid": {"type": "string"},
+        "status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "headers": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    {
+      "title": "stream_data (both directions)",
+      "type": "object",
+      "required": ["type", "sid", "seq"],
+      "properties": {
+        "type": {"const": "stream_data"},
+        "sid": {"type": "string"},
+        "seq": {"type": "integer", "minimum": 0},
+        "opcode": {"enum": ["text", "binary"]},
+        "data_b64": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    {
+      "title": "stream_credit (both directions)",
+      "type": "object",
+      "required": ["type", "sid", "bytes"],
+      "properties": {"type": {"const": "stream_credit"}, "sid": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1}}
+    },
+    {
+      "title": "stream_close (either side)",
+      "type": "object",
+      "required": ["type", "sid"],
+      "properties": {
+        "type": {"const": "stream_close"},
+        "sid": {"type": "string"},
+        "code": {"type": "integer", "description": "WebSocket close code; 1000 = normal, 1001 = going away (keeps an in-progress /v4/listen conversation open)"},
+        "reason": {"type": "string"}
+      }
+    }
+  ]
+}

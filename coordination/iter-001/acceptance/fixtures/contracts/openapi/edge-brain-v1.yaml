@@ -1,0 +1,45 @@
+# New endpoints this iteration (contract fragment; implemented by Agent 2).
+# Semantics: explicit success/error/timeout/idempotency per contract §C.
+openapi: 3.0.3
+info: {title: thothcraft brain edge/cloud additions, version: v1}
+paths:
+  /health:
+    get:
+      summary: discovery health — returns profile
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '../schemas/health.schema.json'}}}}
+  /v1/auth/jwks.json:
+    get:
+      summary: RS256 verification keys; edge caches ≤24h, refresh on unknown kid
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '../schemas/jwks.schema.json'}}}}
+  /v1/edge/register:
+    post:
+      summary: register edge brain or room node (Bearer user JWT)
+      parameters: []
+      responses:
+        '200': {description: registered, content: {application/json: {schema: {$ref: '../schemas/edge-register.schema.json#/definitions/response'}}}}
+        '401': {description: missing/invalid user JWT}
+      x-idempotent: "same (kind,name,hostname,user) ⇒ existing registration returned or explicit conflict; token re-issue invalidates prior"
+  /v1/edge/nodes:
+    get:
+      summary: list caller's registered edges+nodes
+      responses:
+        '200': {description: "[{node_id,kind,name,hostname,last_seen,online}]"}
+        '401': {description: unauthenticated}
+  /edge/tunnel:
+    get:
+      summary: edge-initiated WSS request/response tunnel (kind=edge token, ?token=)
+      responses:
+        '101': {description: websocket upgrade}
+        '401': {description: bad/!edge token}
+      x-frames: "schemas/tunnel-frame.schema.json; ping every 20s; one tunnel per user, newest wins"
+  /v1/relay/{path}:
+    x-any-method: true
+    summary: forward user request to their live edge over the tunnel
+    parameters: [{name: path, in: path, required: true, schema: {type: string}}]
+    responses:
+      '200': {description: proxied edge response}
+      '401': {description: bad user JWT}
+      '503': {description: '{"detail":"edge offline"} — no live tunnel'}
+      '504': {description: edge did not answer within 30s}

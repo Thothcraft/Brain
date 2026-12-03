@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/edge-register/v1",
+  "title": "POST /v1/edge/register (Bearer user JWT)",
+  "definitions": {
+    "request": {
+      "type": "object",
+      "required": ["kind", "name", "hostname"],
+      "properties": {
+        "kind": {"enum": ["edge", "node"]},
+        "name": {"type": "string", "minLength": 1},
+        "hostname": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["node_id", "token", "mqtt"],
+      "properties": {
+        "node_id": {"type": "string"},
+        "token": {"type": "string",
+          "description": "HMAC-scoped token; MQTT password + Bearer for node RPC. Store 0600, never log."},
+        "mqtt": {
+          "type": "object",
+          "required": ["username", "password"],
+          "properties": {
+            "username": {"type": "string", "description": "= node_id"},
+            "password": {"type": "string", "description": "= token"}
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [{"$ref": "#/definitions/request"}, {"$ref": "#/definitions/response"}]
+}

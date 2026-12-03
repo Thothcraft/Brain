@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/notification/v1",
+  "title": "Unified notification envelope (ntfy → phone/node gateway → watch)",
+  "type": "object",
+  "required": ["id", "target", "category", "priority", "body_filtered", "created_at"],
+  "properties": {
+    "id": {"type": "string"},
+    "target": {"enum": ["watch", "phone", "desktop", "all"]},
+    "category": {"enum": ["task_completed", "task_failed", "approval_request",
+                          "device_status", "reminder", "sensor_rule", "agent_message"]},
+    "priority": {"enum": ["low", "normal", "high", "urgent"]},
+    "expiry": {"type": ["string", "null"], "format": "date-time"},
+    "quiet_hours_respect": {"type": "boolean", "default": true},
+    "body_filtered": {"type": "string", "description": "privacy-filtered text — safe for lockscreen/watch"},
+    "dedup_key": {"type": "string"},
+    "deeplink": {"type": ["string", "null"]}
+  },
+  "delivery-states": {
+    "frozen": ["queued", "sent", "gateway_ack", "displayed", "expired", "failed"],
+    "note": "gateway_ack/sent is NOT proof of display; 'displayed' requires device-side confirmation"
+  }
+}

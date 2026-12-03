@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/task-result/v1",
+  "title": "tasks/<id>/result.json",
+  "type": "object",
+  "required": ["task_id", "status", "artifacts"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "status": {"enum": ["completed", "failed", "cancelled", "unknown"]},
+    "exit_code": {"type": ["integer", "null"]},
+    "summary": {"type": "string"},
+    "artifacts": {"type": "array", "items": {
+      "type": "object", "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string", "description": "relative to output/"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": "integer"},
+        "media_type": {"type": "string"}
+      }}},
+    "error": {"type": ["object", "null"]}
+  }
+}

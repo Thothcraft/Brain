@@ -1,0 +1,34 @@
+{
+  "Conversation": [
+    "created_at",
+    "finished_at",
+    "id",
+    "started_at",
+    "structured"
+  ],
+  "MemoryDB": [
+    "created_at",
+    "id",
+    "uid",
+    "updated_at"
+  ],
+  "Memory": [],
+  "TranscriptSegment": [
+    "end",
+    "is_user",
+    "start",
+    "text"
+  ],
+  "Message": [
+    "created_at",
+    "id",
+    "sender",
+    "text",
+    "type"
+  ],
+  "ChatSession": [
+    "created_at",
+    "id"
+  ],
+  "ActionItem": []
+}
