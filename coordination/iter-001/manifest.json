@@ -9,7 +9,8 @@
     "branch": "team/iter-001/coordination",
     "dir": "coordination/iter-001",
     "github_pushed": false,
-    "blocked_by": "MA-4"
+    "blocked_by": "MA-4",
+    "note": "prompts/ = team/*.md updated with resolved iter-001 context"
   },
   "base_commits": {
     "thothcraft-brain": "519d5a913af81c9162a3d4c118ff12797e588c75",
@@ -34,11 +35,38 @@
     "docker-compose": "v2 (pending install, MA-1)"
   },
   "owners": {
-    "agent0": ["manifest.json", "SYSTEM_STATE.md", "TARGET_ARCHITECTURE.md", "PRODUCT_SPEC.md", "DECISIONS.md", "MANUAL_ACTIONS.md", "REQUIREMENTS.yaml", "assignments/", "contracts/", "handoffs/00-coordinator.md", "release-candidate.json"],
-    "agent1": ["acceptance/", "handoffs/01-tests.md"],
-    "agent2": ["thothcraft-brain!coordination", "thothcraft-iot", "whispy", "handoffs/02-backend.md"],
-    "agent3": ["thothcraft-apps", "handoffs/03-apps.md"],
-    "agent4": ["VERIFICATION_REPORT.md", "machine-readable reports"]
+    "agent0": [
+      "manifest.json",
+      "SYSTEM_STATE.md",
+      "TARGET_ARCHITECTURE.md",
+      "PRODUCT_SPEC.md",
+      "DECISIONS.md",
+      "MANUAL_ACTIONS.md",
+      "REQUIREMENTS.yaml",
+      "assignments/",
+      "contracts/",
+      "handoffs/00-coordinator.md",
+      "release-candidate.json",
+      "prompts/"
+    ],
+    "agent1": [
+      "acceptance/",
+      "handoffs/01-tests.md"
+    ],
+    "agent2": [
+      "thothcraft-brain!coordination",
+      "thothcraft-iot",
+      "whispy",
+      "handoffs/02-backend.md"
+    ],
+    "agent3": [
+      "thothcraft-apps",
+      "handoffs/03-apps.md"
+    ],
+    "agent4": [
+      "VERIFICATION_REPORT.md",
+      "machine-readable reports"
+    ]
   },
   "handoffs": {
     "00-coordinator.md": "handoffs/00-coordinator.md",
@@ -47,6 +75,22 @@
     "03-apps.md": "pending agent3",
     "04-verification.md": "pending agent4"
   },
-  "requirements_frozen": ["BR-F1..F4,F6,F15,N7", "IOT-F1,F2,F11", "WSP-F1a", "MS-1..MS-6", "IT-C1,C2"],
-  "manual_actions_open": ["MA-1","MA-2","MA-3","MA-4","MA-5","MA-6","MA-7","MA-8","MA-9"]
+  "requirements_frozen": [
+    "BR-F1..F4,F6,F15,N7",
+    "IOT-F1,F2,F11",
+    "WSP-F1a",
+    "MS-1..MS-6",
+    "IT-C1,C2"
+  ],
+  "manual_actions_open": [
+    "MA-1",
+    "MA-2",
+    "MA-3",
+    "MA-4",
+    "MA-5",
+    "MA-6",
+    "MA-7",
+    "MA-8",
+    "MA-9"
+  ]
 }
