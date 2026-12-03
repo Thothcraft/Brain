@@ -45,7 +45,8 @@ macOS first (D18), then Flutter, then Electron. Only the `thoth` builds change; 
 4. **Remove Omi-cloud calls in thoth builds:** `api.omi.me`/`omiapi.com` fallbacks, Omi share links, PostHog/analytics, Omi update feeds; prove with a network capture (OMI-F6).
 5. **Local capture stays local:** Rewind/OCR/file index/app usage remain on the device; upload only derived rows to the edge (S3).
 6. **S4 client work:** realtime voice UI on the local loop protocol from Agent 2; Settings › Integrations for Google Calendar/Gmail consent + revoke; per-action approval prompts for send/modify on trusted clients only.
-7. **Then Flutter and Electron:** same BrainClient semantics; Electron `.env.example` and runtime config repointed; the Flutter `thoth` profile resolves the edge first.
+7. **Test on the desktop app while you implement (human directive):** keep the thoth macOS dev bundle (MA-10) built and running against Agent 2's gad-c edge from the first commit. After each change, exercise the affected screens in the app itself (not only unit tests) and record per-family evidence: screenshot or short recording, request log showing the edge/relay host, and the capability state shown. A family Agent 2 has not made `native` yet must show the correct hidden/degraded state, not a crash or blank view. Report backend defects to Agent 2 through Agent 0 with the request/response pair.
+8. **Then Flutter and Electron:** same BrainClient semantics; Electron `.env.example` and runtime config repointed; the Flutter `thoth` profile resolves the edge first.
 
 ---
 
