@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/omi-compat/capabilities/v1",
+  "title": "GET /v1/edge/capabilities — what this brain serves for Omi-derived clients",
+  "type": "object",
+  "required": ["profile", "matrix_version", "families"],
+  "properties": {
+    "profile": {"enum": ["cloud", "edge", "full"]},
+    "matrix_version": {"const": "omi-compat-v1"},
+    "families": {
+      "type": "object",
+      "description": "route family (e.g. /v1/conversations) -> serving state",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {"enum": ["native", "relay_only", "degraded", "not_supported"]},
+          "reason": {"type": "string"},
+          "requires_internet": {"type": "boolean"},
+          "requires_consent": {"type": "string", "description": "consent key the user must grant (e.g. connector.google.gmail)"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "providers": {
+      "type": "object",
+      "description": "active local providers; no secrets",
+      "properties": {
+        "stt": {"type": "string"}, "tts": {"type": "string"},
+        "llm_default": {"type": "string"}, "embeddings": {"type": "string"},
+        "cloud_model_fallback": {"type": "boolean"}
+      }
+    }
+  },
+  "additionalProperties": false
+}

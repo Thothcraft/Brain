@@ -40,3 +40,11 @@ Pinned acceptance green; existing suites no worse than Agent 1's recorded
 baseline (K1/K2 may remain if documented, not masked); compose file
 `config`-validates; integration checks in the agent-plan run or are
 explicitly marked env-blocked in the handoff.
+
+## Omi absorption (OMI-F1..F5, F7..F11, N1; D15–D19)
+
+Branch `agent/brain-omi-compat` (after S1 lands on `agent/brain-edge-profile`).
+Order: capabilities → identity → `/v4/listen` → conversations → memories →
+chat → action items → tunnel v2 → S3 → S4. `apps/backend` is read-only
+reference: port with MIT notice + source SHA; never import, vendor or
+deploy it. No `firebase_admin` under `BRAIN_PROFILE=edge`.

@@ -197,3 +197,138 @@ requirements:
     status: frozen
     acceptance: ["brain+room-node+whispy suites run; K1/K2 classified real-fail vs env"]
     depends: [MA-1..3]
+
+  # ---- Omi feature absorption (D15–D19; added 2026-12-03, human-approved option A) ----
+  # Tiers/slices per contracts/omi-compat/route-matrix.yaml. S1 = MS-* milestone (unchanged, first).
+  - id: OMI-F1
+    intent: edge serves GET /v1/edge/capabilities and 501 not_supported for untiered/unsupported families
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance:
+      - "response validates against contracts/omi-compat/capabilities.schema.json"
+      - "every route-matrix family appears; not_supported families return 501 code=not_supported, never 200"
+    depends: [BR-F2]
+
+  - id: OMI-F2
+    intent: Omi profile/settings/flags/config/home families served natively on edge (S2 identity/profile)
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance: ["S2 identity/profile families return shapes accepted by macOS decoders (fixture replay)"]
+    depends: [OMI-F1]
+
+  - id: OMI-F3
+    intent: /v4/listen live transcription on local faster-whisper + VAD with Omi frame protocol; offline audio sync (/v1/sync, sync-local-files, upload-audio)
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance:
+      - "recorded audio fixture → partial segment ≤ 2 s after speech, final transcript WER within recorded bound"
+      - "close 1000 finalizes a conversation; 1001 keeps it in progress for reconnect"
+      - "necklace offline recording uploaded via sync becomes a conversation; no audio leaves the edge"
+    depends: [OMI-F1]
+
+  - id: OMI-F4
+    intent: conversation lifecycle on edge (create, finalize, structured summary, action items, memory extraction) via LiteLLM with ported Omi prompts
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance:
+      - "finalized fixture conversation gets title/overview/action items; memories proposed via D6 typed changes"
+      - "/v1/conversations, /v3/memories, /v1/action-items shapes match reference fixtures"
+    depends: [OMI-F3, BR-F6]
+
+  - id: OMI-F5
+    intent: chat (/v2/messages, /v2/chat-sessions, desktop chat) streams from the local model with retrieval over conversations, memories, activity and files
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance:
+      - "SSE first token p95 < 2 s on gad-c (BR-N5 provisional); answer cites a seeded conversation"
+      - "INV-CHAT-1 respected: kernel journal stays the transcript authority on macOS"
+    depends: [OMI-F4]
+
+  - id: OMI-F6
+    intent: macOS desktop app (thoth build) resolves edge → relay → local and completes the S2 flow with no calls to api.omi.me or Omi Firebase
+    owner: agent3
+    priority: must
+    status: frozen
+    slice: S2
+    hardware: [macbook]
+    acceptance:
+      - "sign-in → live transcript → finalized conversation → memory → grounded chat on the MacBook against gad-c"
+      - "network capture shows zero requests to *.omi.me / omiapi.com / Omi Firebase project"
+      - "families not native in capabilities are hidden or labeled, not broken"
+    depends: [OMI-F1..OMI-F5]
+
+  - id: OMI-F7
+    intent: desktop parity on edge — screen activity/Rewind ingest as digital lane, files/imports, TTS (Piper), speech profiles, goals/proactive surfaces, search (FTS + pgvector), agent tools
+    owner: agent2
+    priority: should
+    status: frozen
+    slice: S3
+    acceptance: ["each S3 family native or degraded in capabilities with fixture replay passing for native ones"]
+    depends: [OMI-F1]
+
+  - id: OMI-F8
+    intent: local realtime voice (/v2/realtime replacement) — VAD → whisper partials → LLM stream → Piper stream with barge-in
+    owner: agent2
+    priority: should
+    status: frozen
+    slice: S4
+    acceptance: ["round-trip voice turn on LAN with end-of-speech → first audio ≤ 1.5 s (provisional, measure first); barge-in stops playback"]
+    depends: [OMI-F3, OMI-F5]
+
+  - id: OMI-F9
+    intent: Google Calendar + Gmail connectors — consent via cloud OAuth broker, refresh tokens encrypted on edge only, sync + chat tools on edge
+    owner: agent2
+    priority: should
+    status: frozen
+    slice: S4
+    acceptance:
+      - "test Google account (MA-7): calendar events and gmail threads retrievable by chat tools"
+      - "refresh token absent from cloud DB and logs; revoke removes access"
+      - "send/modify actions require per-action approval on a trusted client"
+    depends: [BR-F1, OMI-F5]
+
+  - id: OMI-F10
+    intent: edge MCP server exposing brain tools (scoped user JWT, LAN + relay)
+    owner: agent2
+    priority: could
+    status: frozen
+    slice: S4
+    acceptance: ["MCP client lists tools and calls one read tool; wrong-scope token rejected"]
+    depends: [OMI-F1]
+
+  - id: OMI-F11
+    intent: tunnel v2 streams (SSE + WebSocket) so /v4/listen, /v2/realtime and streaming chat work off-LAN
+    owner: agent2
+    priority: must
+    status: frozen
+    slice: S2
+    acceptance:
+      - "frames validate against tunnel-frame.v2.schema.json; v1 frames still accepted"
+      - "/v4/listen via cloud relay delivers partials; tunnel drop → client sees 1001 and reconnects"
+    depends: [BR-F4]
+
+  - id: OMI-N1
+    intent: edge profile has no egress to Omi, OpenAI, Google model APIs unless consent flag set; no firebase_admin import in edge profile
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance: ["egress-denied run of S2 suite passes; import check fails build if firebase_admin loads under BRAIN_PROFILE=edge"]
+    depends: []
+
+  - id: OMI-N2
+    intent: route-matrix stays current — regenerated at the pinned apps SHA; zero families in tier triage at release
+    owner: agent0
+    priority: must
+    status: frozen
+    acceptance: ["python3 contracts/omi-compat/gen_route_matrix.py <apps> diff is empty and has no 'tier: triage'"]
+    depends: []

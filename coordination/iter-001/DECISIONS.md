@@ -179,6 +179,74 @@ JWT (RS256/JWKS); Firestore-as-data-plane is *not* part of the edge
 target — edge Postgres is. No new Firestore dependencies may be added;
 existing ones are untouched until cutover.
 
+## D15 — Omi backend is absorbed into brain; Railway shrinks to the cloud profile — `accepted` (human directive 2026-12-03: option A "absorb")
+
+**Options considered.** (A) absorb Omi backend features into `brain-edge`;
+(B) run `thothcraft-apps/backend` as a second container on the box;
+(C) A plus Omi backend as a test-only oracle. Human chose **A**.
+
+1. No `apps/backend` container, Firestore (or its emulator), Firebase Admin,
+   Pinecone, Typesense, Modal or GCS on the edge. The edge profile must not
+   import `firebase_admin` or any Omi provider SDK.
+2. `brain-edge` serves the Omi wire API used by Omi-derived clients
+   (`contracts/omi-compat/route-matrix.yaml`), growing `server/v1/app_compat.py`.
+   Logic is **ported, not imported** from `apps/backend` (prompts,
+   conversation processing, memory extraction, retrieval tools) into brain
+   modules with the upstream MIT notice and a source-SHA comment.
+3. The Railway deployment (`api.thothcraft.com`, brain monolith, profile
+   `full`) is minimized to `BRAIN_PROFILE=cloud`: auth/OAuth broker, billing,
+   registry, relay, audit. Everything else moves to the edge on `gad-c`.
+   The flip is a later, approved change (no live profile flip this
+   iteration); data currently in Railway `app_doc` is migrated by the D13
+   staged cutover.
+4. Omi's own servers (`api.omi.me`, Omi Firebase) are never called by the
+   `thoth` builds.
+5. D13's single-writer rule is unchanged: per domain one authority; until the
+   cutover lands, the `thoth` profile keeps writing where it writes today.
+
+## D16 — Route tiers and capability gating — `accepted`
+
+Every route family called by Omi-derived clients is tiered in
+`contracts/omi-compat/route-matrix.yaml`: `S2` core offline, `S3` desktop
+parity, `S4` realtime voice + connectors + MCP, `cloud`, `not_supported`.
+The edge publishes `GET /v1/edge/capabilities`
+(`contracts/omi-compat/capabilities.schema.json`); clients hide or label
+anything not `native`. Unimplemented families return
+`501 {"code":"not_supported"}`, never a fake 200. Marketplace/personas/
+developer keys/Omi ops surfaces are `not_supported` this iteration.
+
+## D17 — Providers: local-first; connectors and realtime voice in scope — `accepted` (human: realtime voice + Gmail/Calendar "yes")
+
+- STT faster-whisper (+ Silero VAD; diarization optional), TTS Piper
+  (Kokoro optional), LLM via LiteLLM → Ollama, embeddings via Ollama;
+  cloud models only behind the explicit consent flag (TARGET §9).
+- Realtime voice (`/v2/realtime`, Omi's Gemini Live path) is rebuilt as a
+  local streaming loop: VAD → whisper partials → LLM stream → Piper stream,
+  with barge-in. Same client protocol where feasible; otherwise a versioned
+  protocol the clients adopt.
+- Google Calendar + Gmail: the cloud brain's Google OAuth broker obtains
+  scoped consent; refresh tokens are stored encrypted on the edge only;
+  connector sync runs on the edge (needs internet; degrades explicitly
+  offline). Read scopes first; any send/modify action requires per-action
+  approval on a trusted client.
+
+## D18 — macOS is the first client platform — `accepted` (human directive)
+
+S2 acceptance runs on the macOS desktop app first, then Flutter, then
+Electron. macOS uses two base URLs (`DesktopBackendEnvironment.swift`:
+Python API + "Rust"/desktop-backend); both resolve to the edge (LAN) or
+the relay (off-LAN) through one BrainClient. The macOS on-device STT and
+local inference paths stay and are preferred when neither edge nor relay
+is reachable, with later sync.
+
+## D19 — Streaming over the edge tunnel — `accepted`
+
+Tunnel v1 frames are single request/response, so `/v4/listen`,
+`/v2/realtime` and SSE chat cannot work off-LAN. Add
+`contracts/schemas/tunnel-frame.v2.schema.json` (multiplexed `stream_*`
+frames, credit flow control). v1 frames remain valid; cloud and edge
+negotiate v2 at tunnel connect.
+
 ## Open items (BLOCKED until noted)
 
 - B1: ~~apps inspection pending~~ — **cleared**; apps clone completed,

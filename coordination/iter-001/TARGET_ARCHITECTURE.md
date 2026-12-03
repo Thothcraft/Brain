@@ -35,6 +35,11 @@ One codebase `thothcraft-brain`, `BRAIN_PROFILE=cloud|edge|full`
 | Vault (.kdbx) | **Edge FS**, never decrypted server-side | edge FS | sync via files | BR-N4 |
 | Models/datasets | **Edge** (serving); registry metadata cloud | edge Postgres + model dir | `/v1/models`, `/v1/deployments` | |
 | Raw sensor data | **Edge** | edge Postgres/object store | `/v1/context*`, captures | nodes buffer + backfill (IOT-F2) |
+| Live transcripts / audio (Omi `/v4/listen`, sync) | **Edge** | edge Postgres + edge FS (audio) | `/v4/listen`, `/v1/sync*` | D15/D17; audio never leaves edge |
+| Screen activity / Rewind rows | **Edge** | edge Postgres (digital lane) + pgvector | `/v1/screen-activity*` | frames/OCR stay on client; only derived rows uploaded |
+| Speaker profiles / people | **Edge** | edge Postgres | `/v3/speech-profile`, `/v1/users/people` | |
+| Action items (Omi) | **Edge** | edge Postgres | `/v1/action-items` | distinct from task-runtime workspaces (D3) |
+| Connectors (Calendar, Gmail) | consent = **Cloud** broker; data + tokens = **Edge** | edge Postgres (encrypted refresh tokens) | `/v1/calendar*`, `/v1/integrations*` | D17 |
 | Audit/usage metering | **Cloud** | `audit_event`, `api_usage` | internal | |
 
 Single-writer rule: exactly one authority column entry per domain is the
@@ -68,6 +73,9 @@ brain-edge :8080 · postgres/pgvector :5432 · mosquitto :1883 ·
 ollama :11434 · litellm :4000 · whisper :9000 · piper :5500 ·
 ntfy :2586 · syncthing :8384/22000 · homeassistant :8123 · searxng :8888 ·
 playwright (job container) · hub (optional) :3000 · restic (backup job).
+Omi absorption additions (D15/D17): whisper service also runs Silero VAD
+(+ optional diarization); Ollama serves an embeddings model; kokoro :8880
+(optional TTS). No Firestore/Firebase/Omi-backend containers.
 
 Node port exposure: only 8080 (+1883 MQTT, 22000 syncthing) on LAN; nothing
 WAN-facing.
@@ -134,3 +142,18 @@ dashboard = raw/derived sensor workbench. Native differences allowed in
 chrome, not in state semantics. All screens share the state contract:
 `loading | empty | offline | error | permission-denied` + location
 precision + notification permission states.
+
+## 12. Omi feature absorption (D15–D19)
+
+- `brain-edge` is the only API the Omi-derived clients talk to; the route
+  families and tiers live in `contracts/omi-compat/route-matrix.yaml`.
+  Capability gating per D16.
+- Ported logic lives in brain (e.g. `server/omi_port/` for prompts,
+  conversation processing, memory extraction, retrieval tools) behind
+  repository interfaces over edge Postgres/pgvector/FS; providers via
+  LiteLLM/whisper/Piper.
+- Cloud profile (Railway) after minimization: auth/OAuth broker (incl.
+  Google connector consent), billing, registry, relay (tunnel v2), audit.
+- Slices: S1 milestone (MS-*) → S2 Omi core offline on macOS (OMI-F1..F6,
+  F11) → S3 desktop parity (OMI-F7) → S4 realtime voice, connectors, MCP
+  (OMI-F8..F10) → S5 D13 cutover of Railway `app_doc` data into edge.

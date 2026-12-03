@@ -7,7 +7,7 @@
 - **Coordination ref:** `Thothcraft/thothcraft-brain` branch `team/iter-001/coordination`, dir `coordination/iter-001/` — see `manifest.json` for exact SHAs. GitHub push pending MA-4 (PAT write-scope or SSH key); local checkout on `gad-c` is the mirror.
 - **Base SHAs (verified, clean trees):** brain `519d5a913af81c9162a3d4c118ff12797e588c75` · iot `cdc07b42b62fd297e1e9e71f2bf291ada978b6ad` · whispy `bd9802b97881c7a5060be7506dc9c0411df22c4e` · apps `b08597ddf0c5d5c76615fd069a470255c0877512`.
 - **Contract package frozen:** `contracts/` (9 schemas + fixtures + OpenAPI fragment + semantics README), `REQUIREMENTS.yaml` (frozen IDs), `PRODUCT_SPEC.md`, `TARGET_ARCHITECTURE.md`, `assignments/`.
-- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path.
+- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path · **D15 absorb Omi backend into brain; Railway → cloud profile only** · D16 route tiers + `/v1/edge/capabilities` · D17 local providers; realtime voice + Gmail/Calendar in scope · D18 macOS first · D19 tunnel v2 streams.
 - **Toolchain on gad-c:** `uv` 0.13 + CPython 3.12.16 (`~/.venvs/brain-test`), Node 22.17/npm 10.9, `gh` 2.83.1 (auth `gadm21`, read-only PAT — write pending), Flutter 3.35.7 installing to `~/.local`, docker.io + compose-v2 installed (group applies on re-login). All under `~/.local/bin` on PATH.
 - **Baseline test state:** last recorded brain run 1 failed/103 passed — classify `test_node_channel.py::test_ws_event_frames_and_room_cache` (recorded) and `test_context_builder.py::test_bundle_capabilities_reflect_live_sensors` (doc-claimed). Re-run before implementation.
 - **Room1:** app BLE discovery bug fixed on `thothcraft-apps` branch `fix/room-ble-setup-beacon` (`5964bbd04b`) — `thoth-setup-*`/`thoth-<hostname>` beacons now match; phone app rebuild needed; node-side checks in MANUAL_ACTIONS MA-5.
@@ -31,6 +31,21 @@ Fetch the exact coordination branch/commit, `handoffs/00-coordinator.md`, `hando
 
 ## First vertical slice and test evidence
 Start against contract fixtures while Agent 2 builds services. Demonstrate real authenticated connection from MacBook and available phone, Room1 occupancy timeline rendering, local chat grounded in event, task card for Whispy task, artifact retrieval/checksum, watch notification path and cross-client continuity. Test offline and reconnect, permissions and regression. Run documented app/native build, preflight, parity/compatibility and frozen acceptance tests; record exact commands and results, screenshots/recordings sanitized for GitHub. If Android/iOS physical verification is unavailable, label BLOCKED or simulated; emulator is not physical proof. Submit PRs without merging main. Publish `03-apps.md` via GitHub with exact ref/build IDs, native test steps, platform constraints, manual actions and blockers; communicate integration details to Agent 0 and 2. Do not modify frozen acceptance tests or approve final release.
+
+
+## Omi feature absorption (D15–D19, added 2026-12-03)
+
+Read `DECISIONS.md` D15–D19, `REQUIREMENTS.yaml` `OMI-*`, `contracts/omi-compat/` and `TARGET_ARCHITECTURE.md` §12. Slice order: S1 milestone (unchanged, first) → S2 Omi core offline on macOS → S3 desktop parity → S4 realtime voice, Google Calendar/Gmail, MCP → S5 D13 cutover (next iteration). Do not start S3/S4 work that blocks S1/S2.
+
+macOS first (D18), then Flutter, then Electron. Only the `thoth` builds change; Omi production profiles stay pinned (INV-DATA-1).
+
+1. **macOS BrainClient (OMI-F6):** route both bases in `desktop/macos/Desktop/Sources/DesktopBackendEnvironment.swift` (Python API + desktop-backend, share base URL) through BrainClient: edge via mDNS `_thoth-edge._tcp` → cloud relay → local fallback. Keep on-device STT/local inference and prefer them when neither edge nor relay is reachable, then sync.
+2. **Auth:** brain OAuth sign-in for the thoth build; Firebase stays until D14 deprecation; tokens in Keychain/secure storage only.
+3. **Capability gating (D16):** read `/v1/edge/capabilities`; hide or label families that are not `native` (marketplace, personas, developer keys, announcements, wrapped, payments outside cloud) using PRODUCT_SPEC §2 states and §6 mapping.
+4. **Remove Omi-cloud calls in thoth builds:** `api.omi.me`/`omiapi.com` fallbacks, Omi share links, PostHog/analytics, Omi update feeds; prove with a network capture (OMI-F6).
+5. **Local capture stays local:** Rewind/OCR/file index/app usage remain on the device; upload only derived rows to the edge (S3).
+6. **S4 client work:** realtime voice UI on the local loop protocol from Agent 2; Settings › Integrations for Google Calendar/Gmail consent + revoke; per-action approval prompts for send/modify on trusted clients only.
+7. **Then Flutter and Electron:** same BrainClient semantics; Electron `.env.example` and runtime config repointed; the Flutter `thoth` profile resolves the edge first.
 
 ---
 

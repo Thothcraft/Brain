@@ -178,3 +178,23 @@ deps — `requirements.txt` is unpinned `>=`):
 | K6 | Supabase storage still live | `[repo]+[doc]` | DECISIONS D4 |
 | K7 | Necklace IMU claims in old docs | `[doc]` conflict | resolved by ble-contract: necklace record-only, watch is IMU source |
 | K8 | Legacy Firebase auth path vs Google-only | `[repo]` | DECISIONS D5/D14 |
+
+## 11. Omi feature surface `[repo]` — @apps b08597dd (added for D15)
+
+- Client call sites per route family are in
+  `contracts/omi-compat/route-matrix.yaml` (103 families: S2 26, S3 41,
+  S4 10, cloud 8, not_supported 18). Highest macOS counts: `/v1/users`,
+  `/v1/conversations`, `/v1/mcp`, `/v1/apps`, `/v1/dev`, `/v1/goals`,
+  `/v3/memories`, `/v1/action-items`, `/v4/listen`.
+- Stays on the client (no backend work): screen capture/OCR, local file
+  index, app-usage tracking, mic/system audio capture, local tools/MCP in
+  `~/.omi`, macOS on-device STT and local inference, kernel journal.
+- `apps/backend` depends on Firestore, Redis, GCS, Firebase Auth, Pinecone,
+  Typesense, Modal and hosted STT/LLM providers; its `OMI_ENV_STAGE=offline`
+  mode is a hermetic test harness (fake providers), not a deployable edge.
+- macOS has two backend bases (`DesktopBackendEnvironment.swift`: Python API
+  + desktop-backend on Cloud Run, which serves desktop chat/proxy/realtime/
+  TTS routes). The committed Electron `.env.example` still targets
+  `api.omi.me` and Omi's Firebase project.
+- Railway runs the brain monolith (`railway.toml`, `api.thothcraft.com`);
+  target is cloud profile only (D15).
