@@ -1758,3 +1758,46 @@ class EventDelivery(Base):
 # DO NOT run migrations or create tables at import time in serverless environments!
 # Run this manually in a migration script or CLI, not here:
 # Base.metadata.create_all(bind=engine)
+
+# ---------------------------------------------------------------------------
+# Cloud/edge table split.
+#
+# The cloud brain is thin: identity, sessions, billing, usage metering, orgs,
+# and the device/node registry (so the relay knows where to tunnel). Every
+# table with data gravity — files, captures, context graph, automation,
+# spatial model, faces, ML datasets — belongs to the edge brain's Postgres.
+#
+# BRAIN_PROFILE=cloud provisions only CLOUD_TABLES; "edge" only EDGE_TABLES;
+# "full" (default) creates everything and preserves today's behaviour until
+# the edge brain ships and the split deploys.
+# ---------------------------------------------------------------------------
+
+CLOUD_TABLES = frozenset({
+    # identity + auth
+    "user_account", "session", "automation_key",
+    # orgs
+    "org_membership", "invite_code",
+    # billing + usage metering
+    "payment", "usage_counter", "usage_report", "api_usage",
+    # audit + webhook delivery
+    "audit_event", "event_subscription", "event_delivery",
+    # device/node registry (cloud knows nodes exist; edge owns their data)
+    "device", "device_pairing", "device_deployment", "node_room",
+})
+
+EDGE_TABLES = frozenset(
+    t.name for t in Base.metadata.tables.values() if t.name not in CLOUD_TABLES
+)
+
+BRAIN_PROFILE = os.getenv("BRAIN_PROFILE", "full")
+
+
+def tables_for_profile(profile: str = BRAIN_PROFILE):
+    """Return the table list create_all should provision for a deploy profile."""
+    if profile == "cloud":
+        wanted = CLOUD_TABLES
+    elif profile == "edge":
+        wanted = EDGE_TABLES
+    else:
+        wanted = None  # "full"
+    return [t for t in Base.metadata.tables.values() if wanted is None or t.name in wanted]

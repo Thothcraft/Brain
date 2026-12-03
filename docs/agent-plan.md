@@ -21,6 +21,14 @@ and the system docs at https://docs.thothcraft.com/#/project/design.
   Tokens: `server/auth.py::create_access_token` (check algorithm — HS256 today).
 - Railway env already set: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_WEB_REDIRECT_URIS`, `SECRET_KEY`, DB URL.
+- **DB is Railway Postgres now** (service `postgres` in the `thothcraft`
+  project, `postgres.railway.internal`, db `thothcraft`); Supabase is retired
+  with no data migration. `DB_SSLMODE` env controls sslmode (Railway sets
+  `disable` for private networking; default `require`). Schema bootstrap:
+  `initialize_database()` runs `Base.metadata.create_all` scoped to
+  `BRAIN_PROFILE` via `tables_for_profile()` — the cloud/edge table split is
+  already classified in `server/db.py` (`CLOUD_TABLES` 16 / `EDGE_TABLES` 29,
+  profile `full` = all). See `docs/design.md` §Database.
 - Tests: `python -m pytest tests -q`. One known pre-existing failure:
   `tests/test_context_builder.py::test_bundle_capabilities_reflect_live_sensors`
   (not yours to fix unless trivial; never mask it).
@@ -28,10 +36,10 @@ and the system docs at https://docs.thothcraft.com/#/project/design.
 
 ## Goal
 
-One codebase, two profiles selected by `BRAIN_PROFILE=cloud|edge`
-(default `edge` so local dev keeps every route). Ship the integration surface
-the other agents build against: JWKS, edge/node registry, relay tunnel, and the
-edge Docker Compose stack.
+One codebase, two profiles selected by `BRAIN_PROFILE=cloud|edge|full`
+(default `full` = every route + all tables, preserving today's monolith until
+the edge ships). Ship the integration surface the other agents build against:
+JWKS, edge/node registry, relay tunnel, and the edge Docker Compose stack.
 
 ## Shared integration contract (binding — the other agents code against this)
 
@@ -49,12 +57,16 @@ edge Docker Compose stack.
 
 ## Tasks
 
-1. **Profile gating** — `server/profile.py`: `PROFILE = os.getenv("BRAIN_PROFILE","edge")`,
+1. **Profile gating** — `server/profile.py`: `PROFILE = os.getenv("BRAIN_PROFILE","full")`,
    helpers `is_cloud()`, `is_edge()`. In `server/main.py`, classify every
    router: cloud = auth/oauth, accounts/profile, billing (payments,
    subscriptions, plans), privacy, edge registry, relay, health; edge = all
    (including the cloud set, so a single edge box can run standalone).
    Cloud must **not** mount media/inference/files/context routers.
+   Table provisioning is already scoped: `tables_for_profile()` in
+   `server/db.py` — `cloud` creates only the 16 `CLOUD_TABLES`. Any NEW
+   cloud-scoped table you add (e.g. `edge_nodes` in task 3) must also be
+   added to `CLOUD_TABLES` or it won't exist in the cloud DB.
 2. **RS256 + JWKS** — `server/v1/jwks.py`; update `create_access_token` to
    RS256 with `kid`; verification accepts RS256 (JWKS) and legacy HS256.
 3. **Edge registry** — `server/v1/edge_registry.py` + table `edge_nodes`
@@ -76,8 +88,11 @@ edge Docker Compose stack.
    `deploy/edge/litellm.yaml`, `deploy/edge/mosquitto.conf`,
    `deploy/edge/README.md` (bring-up steps on a fresh Debian 12 mini PC).
 7. **Cloud deploy** — `deploy/cloud/README.md` + `railway.json` (or
-   nixpacks) setting `BRAIN_PROFILE=cloud`; document Railway Postgres plugin
-   wiring (`DATABASE_URL`). Do not change the live Railway service yourself.
+   nixpacks) setting `BRAIN_PROFILE=cloud`; document the Railway Postgres
+   wiring (`DATABASE_URL` → `postgres.railway.internal`, `DB_SSLMODE=disable`).
+   Do not change the live Railway service yourself; list the env diff
+   (`BRAIN_PROFILE=cloud` flip + any removed Supabase leftovers) in the PR
+   so the operator applies it only after the edge brain is verified live.
 8. **Docs** — update `docs/design.md`/`docs/requirements.md` if you diverge;
    add `docs/api-edge.md` documenting the contract table above.
 

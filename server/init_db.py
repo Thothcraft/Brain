@@ -7,7 +7,7 @@ Run this once during application startup.
 import logging
 import os
 from sqlalchemy import text, create_engine
-from .db import engine, SessionLocal, DATABASE_URL, Base
+from .db import engine, SessionLocal, DATABASE_URL, Base, tables_for_profile, BRAIN_PROFILE
 
 logger = logging.getLogger(__name__)
 
@@ -757,8 +757,11 @@ def initialize_database():
     try:
         # Declarative models (user_account, session, api_key, ...) have no
         # ensure_* below — create_all is the only thing that provisions them
-        # on a fresh database (e.g. the Railway Postgres). Idempotent.
-        Base.metadata.create_all(engine)
+        # on a fresh database (e.g. the Railway Postgres). Idempotent, and
+        # scoped by BRAIN_PROFILE so cloud/edge only get their own tables.
+        tables = tables_for_profile()
+        Base.metadata.create_all(engine, tables=tables)
+        logger.info("[INIT] profile=%s provisioned %d tables", BRAIN_PROFILE, len(tables))
         results = {
             # First: the User model maps these columns, so they must exist
             # before any request queries user_account.

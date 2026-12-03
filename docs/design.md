@@ -59,9 +59,38 @@ user's live tunnel; 503 when none.
 
 | Data | Store |
 |---|---|
-| users, subscriptions, devices registry, edge registry | cloud Postgres |
-| context evidence, timeline, chats, memories (pgvector), files index, automations | edge Postgres |
+| users, sessions, subscriptions, payments, usage metering, orgs, audit, device/node/edge registries | cloud Postgres |
+| files index, captures, context graph, automation, spatial, faces, ML datasets, timeline, memories (pgvector) | edge Postgres |
 | notes vault, password `.kdbx`, drives | filesystem on edge, Syncthing-replicated |
+
+## Database
+
+- **Cloud**: Railway `postgres` service (postgres:17-alpine, persistent
+  volume, private networking). The brain reaches it at
+  `postgresql://postgres:<pw>@postgres.railway.internal:5432/thothcraft`.
+  Railway private networking has no TLS, so `DB_SSLMODE=disable` is set on
+  the service — `server/pro_config.py`, `server/db.py`, and
+  `server/init_db.py` all honor `DB_SSLMODE` (default `require` for external
+  DSNs). No public proxy is exposed on the postgres service.
+- **Edge**: `pgvector/pgvector:pg16` container in `deploy/edge/compose.yaml`,
+  same codebase + `DATABASE_URL`.
+- **Schema provisioning**: `initialize_database()` (called from the startup
+  lifespan) runs `Base.metadata.create_all` scoped by `BRAIN_PROFILE` via
+  `tables_for_profile()` in `server/db.py`, then the idempotent `ensure_*`
+  functions for hand-written columns/tables. No Alembic; `run_migrations.py`
+  pattern is the escape hatch for data migrations.
+- **Supabase is retired**: the old `DATABASE_URL` pointed at the Supabase
+  pooler. Cloud data starts fresh — users sign in again once; no migration
+  was done by design.
+- **Model minimization** (`server/db.py`, `CLOUD_TABLES`/`EDGE_TABLES`):
+  profile `cloud` provisions only 16 tables —
+  `user_account`, `session`, `automation_key`, `org_membership`,
+  `invite_code`, `payment`, `usage_counter`, `usage_report`, `api_usage`,
+  `audit_event`, `event_subscription`, `event_delivery`, `device`,
+  `device_pairing`, `device_deployment`, `node_room`. Profile `edge` gets the
+  other 29; `full` (current default) creates all 45. `BRAIN_PROFILE` becomes
+  `cloud` on Railway only once the edge brain is live — until then the
+  monolith still serves node-sync endpoints that touch edge tables.
 
 ## Key decisions
 
