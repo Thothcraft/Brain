@@ -73,6 +73,12 @@ def decode_token_any(token: str) -> tuple:
 
     Returns ``(payload, domain)``. Raises JWTError if no domain verifies.
     """
+    from server import jwt_keys
+    if jwt_keys.is_brain_token(token):
+        payload = jwt_keys.verify(token)
+        if payload is None:
+            raise JWTError("RS256 key not configured")
+        return payload, "user"
     last_err: Optional[Exception] = None
     for domain, secret in _DOMAIN_SECRETS.items():
         try:
@@ -210,6 +216,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None, d
                 detail="Server configuration error"
             )
             
+        from server import jwt_keys
+        if domain == "user" and jwt_keys.enabled():
+            return jwt_keys.sign(to_encode)
         # Encode the JWT token under the requested credential domain
         encoded_jwt = jwt.encode(to_encode, _secret_for_domain(domain), algorithm=ALGORITHM)
         return encoded_jwt
@@ -402,7 +411,8 @@ def get_current_user(
     # Firebase ID token (omi-based apps). RS256 + kid, never a Brain JWT.
     if token:
         from server.firebase_auth import looks_like_firebase_token, resolve_firebase_user, verify_firebase_token
-        if looks_like_firebase_token(token):
+        from server import jwt_keys
+        if looks_like_firebase_token(token) and not jwt_keys.is_brain_token(token):
             claims = verify_firebase_token(token)
             if not claims:
                 raise credentials_exception
@@ -424,7 +434,8 @@ def get_current_user(
 
         # Device-scoped credentials are accepted only by endpoints that
         # explicitly use get_user_from_token and validate the device claim.
-        if domain == "device" or "device" in (payload.get("scopes") or []):
+        if domain == "device" or "device" in (payload.get("scopes") or []) \
+                or payload.get("kind") in ("node", "edge"):
             logging.warning("[AUTH] Device-scoped token rejected by user endpoint")
             raise credentials_exception
         

@@ -74,6 +74,8 @@ except ImportError:
     }
     print(f"[DB] Using fallback engine settings")
 
+if DATABASE_URL.startswith("sqlite"):
+    engine_kwargs = {"connect_args": {"check_same_thread": False}}
 engine = create_engine(DATABASE_URL, **engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
@@ -1801,3 +1803,15 @@ def tables_for_profile(profile: str = BRAIN_PROFILE):
     else:
         wanted = None  # "full"
     return [t for t in Base.metadata.tables.values() if wanted is None or t.name in wanted]
+
+
+class EdgeNode(Base):
+    """Registered edge brains and room nodes (BR-F3). Token is never stored."""
+    __tablename__ = "edge_node"
+    node_id = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("user_account.user_id"), nullable=False, index=True)
+    kind = Column(String(8), nullable=False)
+    name = Column(String(128), nullable=False)
+    hostname = Column(String(255), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    last_seen_at = Column(DateTime, nullable=True)

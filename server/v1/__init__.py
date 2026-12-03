@@ -5,7 +5,8 @@ Whispy, Thoth, thothHUB, and the Flutter mobile app all speak to
 than silently changing behavior (Architecture v3.0 section 2, section 9.2).
 """
 
-from .router import router
+from fastapi import APIRouter
+from .router import router as base_router
 from .context import router as context_router
 from .context_infer import router as context_infer_router
 from .context_builder import router as context_builder_router
@@ -19,6 +20,8 @@ from .app_compat import router as app_compat_router, root_router as app_compat_r
 from .auth_oauth import router as auth_oauth_router
 from server.endpoints.node_ws import router as node_ws_router
 
+router = APIRouter()
+router.include_router(base_router)
 router.include_router(context_router)
 router.include_router(context_infer_router)
 router.include_router(chat_router)

@@ -199,8 +199,9 @@ def _legacy_registration_status() -> Dict[str, Any]:
     }
 )
 async def login_for_access_token(
-    login_data: LoginRequest,
     response: Response,
+    _retired: None = Depends(_google_only),
+    login_data: LoginRequest = None,
     db: Session = Depends(get_db),
     _rate=Depends(rate_limit("auth", 10, 60)),
 ) -> Dict[str, Any]:

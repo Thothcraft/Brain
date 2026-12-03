@@ -16,7 +16,10 @@ from contextvars import ContextVar
 from typing import Any, Dict, List, Optional
 import json
 from dotenv import load_dotenv
-from openai import OpenAI
+def OpenAI(*args, **kwargs):
+    """Lazy OpenAI client: keeps the SDK out of the edge import graph (OMI-N1)."""
+    from openai import OpenAI as _OpenAI
+    return _OpenAI(*args, **kwargs)
 
 
 
