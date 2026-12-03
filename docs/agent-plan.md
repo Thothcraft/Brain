@@ -29,6 +29,12 @@ and the system docs at https://docs.thothcraft.com/#/project/design.
   `BRAIN_PROFILE` via `tables_for_profile()` — the cloud/edge table split is
   already classified in `server/db.py` (`CLOUD_TABLES` 16 / `EDGE_TABLES` 29,
   profile `full` = all). See `docs/design.md` §Database.
+- **Supabase storage still live**: `server/storage.py` +
+  `server/utils/supabase_storage.py` write file uploads to Supabase Storage
+  and `SUPABASE_*` env vars are still set on Railway. File storage is
+  data-gravity — move it to the edge files service (or S3-compatible
+  MinIO in the edge compose stack) under the `edge` profile, then the vars
+  can be dropped. Do NOT delete the env vars before that lands.
 - Tests: `python -m pytest tests -q`. One known pre-existing failure:
   `tests/test_context_builder.py::test_bundle_capabilities_reflect_live_sensors`
   (not yours to fix unless trivial; never mask it).
