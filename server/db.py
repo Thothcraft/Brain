@@ -35,7 +35,7 @@ if not DATABASE_URL:
 try:
     from server.pro_config import pro_config
     DATABASE_URL = pro_config.get_database_url()
-    print(f"[DB] Using Supabase Pro Plan configuration")
+    print(f"[DB] Using pooled Pro configuration (sslmode={pro_config.DATABASE_SSLMODE})")
 except (ImportError, ValueError) as e:
     print(f"[DB] Pro Plan config not available, using standard configuration: {e}")
 
@@ -61,7 +61,7 @@ except ImportError:
         "connect_args": {
             "connect_timeout": 10,  # Reduced from 30 for faster failure detection
             "application_name": "thoth_pro",
-            "sslmode": "require",
+            "sslmode": os.getenv("DB_SSLMODE", "require"),
             # Supabase transaction pooler breaks psycopg3 prepared
             # statements (DuplicatePreparedStatement _pg3_N) — disable.
             "prepare_threshold": None,
@@ -208,7 +208,7 @@ def test_database_connection():
             pool_pre_ping=True,
             connect_args={
                 "connect_timeout": 5,
-                "sslmode": "require",
+                "sslmode": os.getenv("DB_SSLMODE", "require"),
                 "keepalives": 1,
                 "keepalives_idle": 30,
                 "keepalives_interval": 10,

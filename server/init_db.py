@@ -5,8 +5,9 @@ Run this once during application startup.
 """
 
 import logging
+import os
 from sqlalchemy import text, create_engine
-from .db import engine, SessionLocal, DATABASE_URL
+from .db import engine, SessionLocal, DATABASE_URL, Base
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ def ensure_trained_model_table():
             pool_pre_ping=True,
             connect_args={
                 "connect_timeout": 10,
-                "sslmode": "require",
+                "sslmode": os.getenv("DB_SSLMODE", "require"),
                 "options": "-c statement_timeout=10000"
             }
         )
@@ -76,7 +77,7 @@ def ensure_approved_column():
             pool_pre_ping=True,
             connect_args={
                 "connect_timeout": 10,
-                "sslmode": "require",
+                "sslmode": os.getenv("DB_SSLMODE", "require"),
                 "options": "-c statement_timeout=10000"
             }
         )
@@ -494,7 +495,7 @@ def ensure_device_deployment_table():
             pool_pre_ping=True,
             connect_args={
                 "connect_timeout": 10,
-                "sslmode": "require",
+                "sslmode": os.getenv("DB_SSLMODE", "require"),
                 "options": "-c statement_timeout=10000"
             }
         )
@@ -754,6 +755,10 @@ def initialize_database():
     logger.info("[INIT] Starting database initialization")
 
     try:
+        # Declarative models (user_account, session, api_key, ...) have no
+        # ensure_* below — create_all is the only thing that provisions them
+        # on a fresh database (e.g. the Railway Postgres). Idempotent.
+        Base.metadata.create_all(engine)
         results = {
             # First: the User model maps these columns, so they must exist
             # before any request queries user_account.

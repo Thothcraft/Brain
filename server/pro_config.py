@@ -13,6 +13,10 @@ class SupabaseProConfig:
     # Railway currently runs one API process. A 50 + 100 connection pool is
     # counterproductive with Supabase's transaction pooler and amplifies a
     # reconnect event. Keep the local pool deliberately small and configurable.
+    # SSL is required for external DBs (Supabase pooler) but unavailable on
+    # Railway private networking (postgres.railway.internal) — set
+    # DB_SSLMODE=disable there.
+    DATABASE_SSLMODE = os.getenv("DB_SSLMODE", "require")
     DATABASE_POOL_SIZE = int(os.getenv("DATABASE_POOL_SIZE", "5"))
     DATABASE_MAX_OVERFLOW = int(os.getenv("DATABASE_MAX_OVERFLOW", "10"))
     DATABASE_POOL_TIMEOUT = int(os.getenv("DATABASE_POOL_TIMEOUT", "10"))
@@ -42,10 +46,12 @@ class SupabaseProConfig:
         if not base_url:
             raise ValueError("DATABASE_URL environment variable not set")
         
-        # Ensure Pro Plan optimizations are in URL
-        if "sslmode=require" not in base_url:
-            base_url += "?sslmode=require"
-        
+        # Ensure the configured sslmode is in the URL (skip "prefer", the
+        # psycopg2 default, and any explicit setting already present)
+        if "sslmode=" not in base_url and cls.DATABASE_SSLMODE != "prefer":
+            sep = "&" if "?" in base_url else "?"
+            base_url += f"{sep}sslmode={cls.DATABASE_SSLMODE}"
+
         return base_url
     
     @classmethod
@@ -54,7 +60,7 @@ class SupabaseProConfig:
         return {
             "connect_timeout": cls.DATABASE_CONNECT_TIMEOUT,
             "application_name": cls.APPLICATION_NAME,
-            "sslmode": "require",
+            "sslmode": cls.DATABASE_SSLMODE,
             # psycopg3 prepares statements after 5 executions by default;
             # behind Supabase's transaction-mode pooler the same backend
             # session is shared across clients and the generated names
