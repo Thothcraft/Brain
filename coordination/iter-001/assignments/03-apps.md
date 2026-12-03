@@ -28,3 +28,10 @@
 
 Pinned acceptance green for Agent-3-owned reqs (MS-2, MS-5 client side);
 `test.sh`/vitest/tsc checks green; no invariant-guard regressions.
+
+## Omi absorption (OMI-F6 + S3/S4 client work; D16, D18)
+
+Branch `agent/apps-macos-edge` (macOS first), then Flutter, then Electron.
+Both macOS bases via BrainClient; capability gating; zero Omi-cloud calls
+in thoth builds (network capture as evidence); Settings › Integrations for
+Calendar/Gmail consent + revoke; realtime voice UI on Agent 2's protocol.

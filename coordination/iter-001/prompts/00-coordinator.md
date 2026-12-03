@@ -7,7 +7,7 @@
 - **Coordination ref:** `Thothcraft/thothcraft-brain` branch `team/iter-001/coordination`, dir `coordination/iter-001/` — see `manifest.json` for exact SHAs. GitHub push pending MA-4 (PAT write-scope or SSH key); local checkout on `gad-c` is the mirror.
 - **Base SHAs (verified, clean trees):** brain `519d5a913af81c9162a3d4c118ff12797e588c75` · iot `cdc07b42b62fd297e1e9e71f2bf291ada978b6ad` · whispy `bd9802b97881c7a5060be7506dc9c0411df22c4e` · apps `b08597ddf0c5d5c76615fd069a470255c0877512`.
 - **Contract package frozen:** `contracts/` (9 schemas + fixtures + OpenAPI fragment + semantics README), `REQUIREMENTS.yaml` (frozen IDs), `PRODUCT_SPEC.md`, `TARGET_ARCHITECTURE.md`, `assignments/`.
-- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path.
+- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path · **D15 absorb Omi backend into brain; Railway → cloud profile only** · D16 route tiers + `/v1/edge/capabilities` · D17 local providers; realtime voice + Gmail/Calendar in scope · D18 macOS first · D19 tunnel v2 streams.
 - **Toolchain on gad-c:** `uv` 0.13 + CPython 3.12.16 (`~/.venvs/brain-test`), Node 22.17/npm 10.9, `gh` 2.83.1 (auth `gadm21`, read-only PAT — write pending), Flutter 3.35.7 installing to `~/.local`, docker.io + compose-v2 installed (group applies on re-login). All under `~/.local/bin` on PATH.
 - **Baseline test state:** last recorded brain run 1 failed/103 passed — classify `test_node_channel.py::test_ws_event_frames_and_room_cache` (recorded) and `test_context_builder.py::test_bundle_capabilities_reflect_live_sensors` (doc-claimed). Re-run before implementation.
 - **Room1:** app BLE discovery bug fixed on `thothcraft-apps` branch `fix/room-ble-setup-beacon` (`5964bbd04b`) — `thoth-setup-*`/`thoth-<hostname>` beacons now match; phone app rebuild needed; node-side checks in MANUAL_ACTIONS MA-5.
@@ -35,6 +35,16 @@ Create `MANUAL_ACTIONS.md` with ID, exact action, machine/device, reason, blocki
 
 ## Exit gate / handoff
 Publish and verify all Agent 0 coordination outputs, sanitized commit refs and clear executable instructions for Agent 1. Specify acceptance oracle for each mandatory feature and how Agent 1 obtains hardware evidence. If material uncertainty remains, mark that scope BLOCKED and define safe independent work. Do not declare READY for unapproved contract conflicts. Tell human: exact local folder, GitHub branch, SHA, manual actions, first milestone, tests to be authored and whether Agent 1 can start. For later iterations resume coordination only when invoked: review defects, reconcile approved changes, publish release-candidate manifest after both implementation handoffs, then instruct Agent 4. No background promises.
+
+
+## Omi feature absorption (D15–D19, added 2026-12-03)
+
+Read `DECISIONS.md` D15–D19, `REQUIREMENTS.yaml` `OMI-*`, `contracts/omi-compat/` and `TARGET_ARCHITECTURE.md` §12. Slice order: S1 milestone (unchanged, first) → S2 Omi core offline on macOS → S3 desktop parity → S4 realtime voice, Google Calendar/Gmail, MCP → S5 D13 cutover (next iteration). Do not start S3/S4 work that blocks S1/S2.
+
+1. Keep `contracts/omi-compat/route-matrix.yaml` current: rerun `gen_route_matrix.py` at the pinned apps SHA; classify every `triage` family before re-freezing (OMI-N2). Tier changes need a DECISIONS entry.
+2. Add MANUAL_ACTIONS for: MacBook with the thoth macOS dev build (S2), test Google account with Calendar/Gmail data (MA-7, S4), consent for the egress-denied test network.
+3. Plan the Railway minimization (D15.3) as its own approved change: inventory what the `full` monolith serves that the `cloud` profile will not, and the S5 data migration from `app_doc`. No live profile flip this iteration.
+4. Record which `OMI-*` requirements are mandatory for this iteration's release (default: OMI-F1..F6, F11, N1, N2) versus tracked (F7..F10).
 
 ---
 

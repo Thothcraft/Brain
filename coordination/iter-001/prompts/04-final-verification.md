@@ -7,7 +7,7 @@
 - **Coordination ref:** `Thothcraft/thothcraft-brain` branch `team/iter-001/coordination`, dir `coordination/iter-001/` — see `manifest.json` for exact SHAs. GitHub push pending MA-4 (PAT write-scope or SSH key); local checkout on `gad-c` is the mirror.
 - **Base SHAs (verified, clean trees):** brain `519d5a913af81c9162a3d4c118ff12797e588c75` · iot `cdc07b42b62fd297e1e9e71f2bf291ada978b6ad` · whispy `bd9802b97881c7a5060be7506dc9c0411df22c4e` · apps `b08597ddf0c5d5c76615fd069a470255c0877512`.
 - **Contract package frozen:** `contracts/` (9 schemas + fixtures + OpenAPI fragment + semantics README), `REQUIREMENTS.yaml` (frozen IDs), `PRODUCT_SPEC.md`, `TARGET_ARCHITECTURE.md`, `assignments/`.
-- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path.
+- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path · **D15 absorb Omi backend into brain; Railway → cloud profile only** · D16 route tiers + `/v1/edge/capabilities` · D17 local providers; realtime voice + Gmail/Calendar in scope · D18 macOS first · D19 tunnel v2 streams.
 - **Toolchain on gad-c:** `uv` 0.13 + CPython 3.12.16 (`~/.venvs/brain-test`), Node 22.17/npm 10.9, `gh` 2.83.1 (auth `gadm21`, read-only PAT — write pending), Flutter 3.35.7 installing to `~/.local`, docker.io + compose-v2 installed (group applies on re-login). All under `~/.local/bin` on PATH.
 - **Baseline test state:** last recorded brain run 1 failed/103 passed — classify `test_node_channel.py::test_ws_event_frames_and_room_cache` (recorded) and `test_context_builder.py::test_bundle_capabilities_reflect_live_sensors` (doc-claimed). Re-run before implementation.
 - **Room1:** app BLE discovery bug fixed on `thothcraft-apps` branch `fix/room-ble-setup-beacon` (`5964bbd04b`) — `thoth-setup-*`/`thoth-<hostname>` beacons now match; phone app rebuild needed; node-side checks in MANUAL_ACTIONS MA-5.
@@ -29,6 +29,17 @@ Read the shared contract and all four preceding handoffs. Verify exact repo SHAs
 ## Report and gate
 For each test record ID, requirement, expected/actual, command, exit code, duration, candidate refs, environment, hardware/firmware, evidence and PASS/FAIL/BLOCKED/NOT-RUN. Include separate regression, security, performance and hardware summaries, failures by severity and recommended owner. Issue overall PASS only if all mandatory tests pass on exact integrated candidate and no release-blocking data-loss/security/privacy defects. FAIL for confirmed mandatory failures; BLOCKED for missing required test access/device/credential or unverified mandatory case; PARTIAL for explicit non-release milestone verification only. Do not approve partial production deployment as complete.
 Publish `VERIFICATION_REPORT.md`, machine-readable test report, and `handoffs/04-verification.md` with reproducible defects and exact commit/image/build identifiers. Agent 0 assigns defects to appropriate implementation agent and issues a new pinned candidate; rerun affected tests and full release gate as required. Human approves release; you do not merge, flash or deploy production. Report actual findings, not desired outcomes.
+
+
+## Omi feature absorption (D15–D19, added 2026-12-03)
+
+Read `DECISIONS.md` D15–D19, `REQUIREMENTS.yaml` `OMI-*`, `contracts/omi-compat/` and `TARGET_ARCHITECTURE.md` §12. Slice order: S1 milestone (unchanged, first) → S2 Omi core offline on macOS → S3 desktop parity → S4 realtime voice, Google Calendar/Gmail, MCP → S5 D13 cutover (next iteration). Do not start S3/S4 work that blocks S1/S2.
+
+1. Regenerate the route matrix at the candidate apps SHA; any `triage` family or drift from the frozen matrix is a FAIL of OMI-N2.
+2. Run the egress-denied lane yourself on the candidate (OMI-N1) and inspect the release image for Omi/Firebase SDKs and containers (D15.1).
+3. Verify the S2 flow on the real MacBook (OMI-F6) on LAN and via relay with tunnel v2, including a tunnel drop during `/v4/listen`.
+4. Confirm the Railway deployment was not profile-flipped without approval and that cloud data was not migrated outside the S5 plan.
+5. S4 cases (realtime voice, Calendar/Gmail, MCP) are reported separately; missing MA-7 account = BLOCKED, not PASS.
 
 ---
 

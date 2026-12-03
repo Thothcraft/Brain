@@ -151,3 +151,19 @@ expiry enforced client+server side; delivery state observable.
 - Node `task.json` API for shipped clients (D3 adapter).
 - omi-kernel app-compat endpoints (`/v2/*`, `/v3/memories`, `/v1` doc
   lists) — wire shapes pinned by existing decoders.
+
+## 6. Omi screens → destinations (D15/D18)
+
+| Omi surface | Destination |
+|---|---|
+| Conversations list/detail, live transcript | Home history + Activity verbal/audio lanes |
+| Chat (desktop + mobile) | Home |
+| Memories | Settings › Memory (structured JSON view, D6) |
+| Action items, goals, staged tasks | Tasks (Omi action items shown as a separate list from task-runtime cards) |
+| Rewind / screen activity, focus | Activity digital lane |
+| People, speech profile | Settings › People |
+| Integrations (Calendar, Gmail, task apps) | Settings › Integrations (consent + revoke) |
+| Realtime voice | Home voice mode |
+| Apps marketplace, personas, wrapped, announcements | hidden when capabilities say `not_supported` |
+
+Unsupported or degraded families follow §2 states (labeled, never blank).

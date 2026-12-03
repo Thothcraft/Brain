@@ -49,3 +49,20 @@ baseline failures K1/K2; propose `test_sha` for manifest.
   `server/auth.py` and encode it in the test.
 - `subject` regex in mqtt-envelope requires `.vN` suffix — `state` LWT
   payload is a plain string, intentionally outside the envelope schema.
+
+## Delta 2026-12-03 — Omi absorption (D15–D19)
+
+- New frozen requirements `OMI-F1..F11`, `OMI-N1/N2`; mandatory this
+  iteration: F1–F6, F11, N1, N2. Tracked: F7–F10.
+- New contracts: `contracts/omi-compat/` (route matrix, capabilities
+  schema, generator) and `contracts/schemas/tunnel-frame.v2.schema.json`.
+  Vendor them into `acceptance/` fixtures like the rest of `contracts/`.
+- Your extra lanes are in prompt 01 "Omi feature absorption". Reference
+  fixtures may be recorded from `thothcraft-apps/backend` offline mode at
+  the pinned apps SHA; record the SHA beside each fixture.
+- Hardware/manual gates: MacBook dev bundle (MA-10) → OMI-F6;
+  egress-denied netns (MA-11) → OMI-N1; test Google account (MA-7) → OMI-F9.
+  Author these tests now and mark them `hardware-blocked`/`manual-blocked`.
+- Railway minimization is plan-only (`RAILWAY_MINIMIZATION.md`); no tests
+  may call or mutate production `api.thothcraft.com`.
+- `contract_version` changed → propose a fresh `test_sha` after this lands.

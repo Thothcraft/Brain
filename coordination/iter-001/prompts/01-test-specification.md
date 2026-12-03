@@ -7,7 +7,7 @@
 - **Coordination ref:** `Thothcraft/thothcraft-brain` branch `team/iter-001/coordination`, dir `coordination/iter-001/` — see `manifest.json` for exact SHAs. GitHub push pending MA-4 (PAT write-scope or SSH key); local checkout on `gad-c` is the mirror.
 - **Base SHAs (verified, clean trees):** brain `519d5a913af81c9162a3d4c118ff12797e588c75` · iot `cdc07b42b62fd297e1e9e71f2bf291ada978b6ad` · whispy `bd9802b97881c7a5060be7506dc9c0411df22c4e` · apps `b08597ddf0c5d5c76615fd069a470255c0877512`.
 - **Contract package frozen:** `contracts/` (9 schemas + fixtures + OpenAPI fragment + semantics README), `REQUIREMENTS.yaml` (frozen IDs), `PRODUCT_SPEC.md`, `TARGET_ARCHITECTURE.md`, `assignments/`.
-- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path.
+- **Decisions (DECISIONS.md):** D1 node channel + edge tunnel coexist, no dual-write · D2 dual-verify HS256+RS256 JWT · D3 task layout adapter (node `task.json` legacy) · D4 Supabase staged removal · D5 Firebase accept kept · D6 additive memory API · D7 MQTT/BLE wire contracts unchanged · **D13 accepted — edge brain is the target authority for transcription/chat/memory/tasks (human directive); omi-kernel coexistence is transitional, migration is a later staged cutover** · D14 Firebase deprecation path · **D15 absorb Omi backend into brain; Railway → cloud profile only** · D16 route tiers + `/v1/edge/capabilities` · D17 local providers; realtime voice + Gmail/Calendar in scope · D18 macOS first · D19 tunnel v2 streams.
 - **Toolchain on gad-c:** `uv` 0.13 + CPython 3.12.16 (`~/.venvs/brain-test`), Node 22.17/npm 10.9, `gh` 2.83.1 (auth `gadm21`, read-only PAT — write pending), Flutter 3.35.7 installing to `~/.local`, docker.io + compose-v2 installed (group applies on re-login). All under `~/.local/bin` on PATH.
 - **Baseline test state:** last recorded brain run 1 failed/103 passed — classify `test_node_channel.py::test_ws_event_frames_and_room_cache` (recorded) and `test_context_builder.py::test_bundle_capabilities_reflect_live_sensors` (doc-claimed). Re-run before implementation.
 - **Room1:** app BLE discovery bug fixed on `thothcraft-apps` branch `fix/room-ble-setup-beacon` (`5964bbd04b`) — `thoth-setup-*`/`thoth-<hostname>` beacons now match; phone app rebuild needed; node-side checks in MANUAL_ACTIONS MA-5.
@@ -37,6 +37,19 @@ Read the shared contract and Agent 0's exact handoff from local team folder/GitH
 
 ## Freeze tests and handoff
 Run the existing base refs before production changes. Record command, duration, expected pass/fail, observed result, and evidence. Fix harness-only defects transparently; no production code edits. Publish `acceptance/` with runnable entry points for Box and Mac, synthetic fixtures, baseline JSON/JUnit reports, requirements coverage, instructions for live hardware and safety constraints. Pin exact commit and checksums in `handoffs/01-tests.md` and notify Agent 0. Specify RED tests, already-GREEN regressions and BLOCKED tests separately. Tests may be revised only through explicit requirement change/versioning. Agent 2 and Agent 3 can then run in parallel against the frozen package. Do not act as final verifier or approve release.
+
+
+## Omi feature absorption (D15–D19, added 2026-12-03)
+
+Read `DECISIONS.md` D15–D19, `REQUIREMENTS.yaml` `OMI-*`, `contracts/omi-compat/` and `TARGET_ARCHITECTURE.md` §12. Slice order: S1 milestone (unchanged, first) → S2 Omi core offline on macOS → S3 desktop parity → S4 realtime voice, Google Calendar/Gmail, MCP → S5 D13 cutover (next iteration). Do not start S3/S4 work that blocks S1/S2.
+
+1. **Compat replay:** for every `native` S2 family, replay fixtures and validate response shapes against the reference decoders/models in `thothcraft-apps` (pinned SHA) and `contracts/client-compat/`. Shape parity only; LLM text is checked by grounding assertions, not equality.
+2. **Reference fixtures:** you may run `thothcraft-apps/backend` in `OMI_ENV_STAGE=offline` (Firestore emulator, fake providers) **only to record fixtures** (`/v4/listen` frames, response bodies). It is never a runtime dependency and never in the release candidate (D15).
+3. **`/v4/listen`:** recorded audio fixture → partial latency, final transcript bound, close-code semantics (1000 finalize / 1001 keep), reconnect; same test through the relay with tunnel v2 (OMI-F11).
+4. **Capabilities:** schema validation; every route-matrix family listed; `not_supported` → 501 code `not_supported` (mutation check: a fake 200 must fail the test).
+5. **Egress-denied lane (OMI-N1):** run the S2 suite in a network namespace allowing only LAN + cloud relay; assert no DNS/TCP to `*.omi.me`, `omiapi.com`, Omi Firebase, OpenAI, Google model APIs; import guard for `firebase_admin` under `BRAIN_PROFILE=edge`.
+6. **macOS lane (OMI-F6, D18):** native test steps + fixture runner for the thoth macOS dev bundle; network capture proving zero Omi-cloud calls. Linux cannot prove this; mark BLOCKED without the MacBook.
+7. **S4 lanes (tracked):** realtime voice round-trip and barge-in; Calendar/Gmail with the MA-7 test account incl. revoke and refresh-token-not-in-cloud check; MCP list/call with wrong-scope rejection.
 
 ---
 
