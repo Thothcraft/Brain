@@ -127,7 +127,7 @@ Root `.github/workflows/release.yml` for iot (per IoT agent-plan task 8)
 belongs to Agent 2 scope (backend/iot) but is **de-prioritized** behind the
 milestone slice; image publishing stays manual this iteration.
 
-## D13 — Two control planes: edge brain vs omi-kernel backend — `proposed` (material, needs human ack via MA-9)
+## D13 — Two control planes: edge brain vs omi-kernel backend — `accepted` (human directive 2026-12-03: "use the edge brain for transcription, chat, etc.")
 
 **Conflict.** Two backends claim overlapping domains:
 
@@ -161,10 +161,13 @@ milestone slice; image publishing stays manual this iteration.
 5. New UI (PRODUCT_SPEC) reads through brain endpoints only; no new code
    path may mint writes into `backend/` stores or the kernel journal.
 
-**Open sub-question for human (MA-9):** is the long-term intent a full
-absorption of `backend/` domains into brain, or permanent coexistence?
-Implementation this iteration is identical either way; the answer only
-changes the migration design for the next iteration.
+**Direction (confirmed):** full absorption — the edge brain is the target
+authority for transcription (STT), chat, memory, tasks and the rest of the
+contract baseline. Coexistence is transitional only, bounded by the staged
+migration (steps 1–5 above). The next iteration must design the one-way
+cutover of memory/chat authority into brain with parity proof + rollback,
+honoring INV-MEM-3/4/5 and INV-CHAT-1 (kernel import path is the only way
+backend rows become canonical).
 
 ## D14 — Firebase: two uses, one deprecation path — `accepted`
 

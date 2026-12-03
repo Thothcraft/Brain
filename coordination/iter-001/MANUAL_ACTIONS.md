@@ -6,29 +6,28 @@ GitHub or chat — credentials are entered locally only.**
 
 | ID | Action | Machine | Reason | Blocks | Verification | Status |
 |---|---|---|---|---|---|---|
-| MA-1 | `sudo apt update && sudo apt install -y docker.io docker-compose-v2 && sudo usermod -aG docker $USER` then re-login | gad-c | edge compose stack + mosquitto test broker | Agent 2 integration checks; MS-1 local verify | `docker run hello-world` | pending |
-| MA-2 | `sudo apt install -y python3.14-venv python3-pip` | gad-c | run brain/room-node/whispy test suites | Agent 1 baseline re-run (IT-C2) | `python3 -m venv /tmp/v && /tmp/v/bin/pip -V` | pending |
-| MA-3 | `sudo apt install -y nodejs npm` (or nodeenv ≥ 20 via preferred method) | gad-c | apps repo builds (web/hub, contracts codegen) | Agent 3 | `node -v` | pending |
-| MA-4 | `cd ~/Desktop/thothcraft/thothcraft-brain && git push -u origin team/iter-001/coordination` with org creds (PAT/SSH agent) | gad-c → GitHub | GitHub is authoritative coordination source; no creds on box | MacBook fetch of coordination ref; Agent 1 remote start | branch visible on origin | pending |
-| MA-5 | Power/attach Room1 (RPi5) + radar on LAN; ESP32/watch/Omi/earbuds as available | physical | milestone hardware evidence; none currently reachable | MS-1 (Room1 mandatory); MS-5 watch | `thoth*` BLE/LAN visible; health on node API | pending |
-| MA-6 | Provide Mac read-only inventory (model, macOS, RAM, Xcode/dev tools) — run `system_profiler SPHardwareDataType` etc. locally, paste sanitized output | MacBook | apps build/verify planning | Agent 3 desktop targets | inventory recorded | pending |
-| MA-7 | Designate a **test Google account** for OAuth E2E (store creds in local `.env`/`pass`, never in repo) | any | auth E2E tests need a real account | BR-F1 acceptance E2E | test login round-trips on staging path | pending |
-| MA-8 | Confirm `gad-c` is the production Edge Box target (D11) — it's currently the dev+coord host | — | deployment ownership | edge production cutover | answer recorded in DECISIONS | pending |
-| MA-9 | Approve contract freeze: REQUIREMENTS.yaml + contracts/ (material items: D2 dual-JWT window, D5 Firebase retention) | — | agents implement against frozen contract | Agent 1 pin; Agents 2/3 start | approval recorded | pending |
+| MA-1 | `sudo apt update && sudo apt install -y docker.io docker-compose-v2 && sudo usermod -aG docker $USER` then re-login — **user must run: agent has no sudo** | gad-c | edge compose stack + mosquitto test broker | Agent 2 integration checks; MS-1 local verify | `docker run hello-world` | **needs user** |
+| MA-2 | ~~install python3-venv+pip~~ → **done in userspace**: `uv` 0.13 + CPython 3.12.16 + `~/.venvs/brain-test` | gad-c | run brain/room-node/whispy test suites | — | `uv run pytest` works | **done** |
+| MA-3 | ~~install node~~ → **done in userspace**: Node 22.17.0 + npm 10.9 in `~/.local` (on PATH via `.profile`) | gad-c | apps builds (desktop/hub) | — | `node -v` = v22.17.0 | **done** |
+| MA-3b | Flutter SDK → installing to `~/.local/flutter` (stable 3.35.7) | gad-c | `flutter test`, app builds | Agent 3 verification; shipping fixed app to phone | `flutter --version` | in progress |
+| MA-4 | GitHub access: `gh` 2.83.1 installed. **User:** create a fine-grained PAT (repo write on Thothcraft/*) at github.com/settings/tokens, then run `gh auth login --with-token < ~/github-token` after writing the token to `~/github-token` (0600) — or paste it when `gh auth login` prompts. Then `cd ~/Desktop/thothcraft/thothcraft-brain && git push -u origin team/iter-001/coordination` | gad-c → GitHub | GitHub is authoritative coordination source | MacBook fetch of coordination ref; Agent 1 remote start | branch on origin | **needs user token** |
+| MA-4b | Vercel/Railway tokens (optional this iteration — no deploy changes authorized): user creates tokens at vercel.com/account/tokens and railway.app/account/tokens, stores to `~/.secrets/vercel` + `~/.secrets/railway` (0600). CLIs can be installed via npm once tokens exist. | gad-c | future deploy ops | nothing this iteration | CLIs auth OK | pending (not blocking) |
+| MA-5 | Room1 BLE: **root cause found + fixed app-side** — new image advertises `thoth-setup-<id6>` (per ble-contract) but app filtered only `room*`/`thoth-room*`; fix on `thothcraft-apps@fix/room-ble-setup-beacon`. **User:** rebuild+install the Android app (needs MA-3b), then verify node-side: on Room1 `journalctl -u thoth-prov -b`, `sudo btmgmt info`, `busctl introspect org.bluez /` | Room1 + phone | milestone MS-1 + onboarding | MS-1 (Room1 mandatory) | app lists `thoth-setup-*`; provision writes creds; node joins Wi-Fi | app fix committed; node-side check pending |
+| MA-6 | Provide Mac read-only inventory (`system_profiler SPHardwareDataType` sanitized) | MacBook | apps build planning | Agent 3 macOS targets | inventory recorded | pending |
+| MA-7 | Designate a **test Google account** for OAuth E2E (local `.env` only) | any | auth E2E tests | BR-F1 E2E | login round-trips | pending |
+| MA-8 | Confirm `gad-c` is the production Edge Box (D11) | — | deployment ownership | edge production cutover | recorded | pending |
+| MA-9 | ~~contract freeze approval~~ → **D13 resolved** by human directive: edge brain is target authority for transcription/chat/memory/tasks; full-absorption direction confirmed. Remaining open: none material | — | — | — | — | **done** |
 
 ## Credential setup (local only)
 
+- GitHub: PAT → `~/github-token` (0600) → `gh auth login --with-token < ~/github-token`. gh stores it in `~/.config/gh/hosts.yml` and can act as the git credential helper (`gh auth setup-git`).
 - Brain dev `.env`: copy `thothcraft-brain/.env.example`; set `SECRET_KEY`,
-  `SESSION_SECRET`, `JWT_PRIVATE_KEY_PEM` (generate:
-  `openssl genpkey -algorithm RSA -out key.pem`), `DATABASE_URL` (sqlite for
-  dev). File mode 0600, never committed.
-- Node registration artifacts land in `/etc/thoth/edge.json` (0600) via
-  `thoth pair` — generated by the flow, not hand-copied.
-- Railway/Supabase/Stripe/GitHub creds are **not needed** by agents on this
-  box and are not requested.
+  `SESSION_SECRET`, `JWT_PRIVATE_KEY_PEM` (`openssl genpkey -algorithm RSA`),
+  `DATABASE_URL`. Mode 0600, never committed.
+- Node registration → `/etc/thoth/edge.json` (0600) via `thoth pair` — generated by the flow.
+- Railway/Supabase/Stripe creds not needed on this box; not requested.
 
 ## Proceeds without response
 
-Baseline inspection, contract package authoring, code-level test authoring
-(Agent 1), all implementation that doesn't need the missing toolchain —
-the blockers above gate *verification*, not drafting.
+Test authoring (Agent 1), all code work, BLE fix validation once Flutter
+lands. Only Docker (MA-1) and the GitHub token (MA-4) truly need you.
