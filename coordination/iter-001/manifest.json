@@ -1,6 +1,6 @@
 {
   "iteration": "iter-001",
-  "stage": "coordination-complete-pending-push",
+  "stage": "coordination-pushed",
   "created_by": "agent0",
   "created_at": "2026-12-03",
   "team_root": "/home/gad/Desktop/thothcraft",
@@ -8,9 +8,10 @@
     "repo": "Thothcraft/thothcraft-brain",
     "branch": "team/iter-001/coordination",
     "dir": "coordination/iter-001",
-    "github_pushed": false,
+    "github_pushed": true,
     "blocked_by": "MA-4",
-    "note": "prompts/ = team/*.md updated with resolved iter-001 context"
+    "note": "prompts/ = team/*.md updated with resolved iter-001 context",
+    "github_branch_url": "https://github.com/Thothcraft/thothcraft-brain/tree/team/iter-001/coordination"
   },
   "base_commits": {
     "thothcraft-brain": "519d5a913af81c9162a3d4c118ff12797e588c75",
@@ -83,14 +84,10 @@
     "IT-C1,C2"
   ],
   "manual_actions_open": [
-    "MA-1",
-    "MA-2",
-    "MA-3",
-    "MA-4",
+    "MA-1 (re-login)",
     "MA-5",
     "MA-6",
     "MA-7",
-    "MA-8",
-    "MA-9"
+    "MA-8"
   ]
 }
