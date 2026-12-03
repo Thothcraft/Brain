@@ -17,6 +17,9 @@ GitHub or chat — credentials are entered locally only.**
 | MA-7 | Designate a **test Google account** for OAuth E2E (local `.env` only) | any | auth E2E tests | BR-F1 E2E | login round-trips | pending |
 | MA-8 | Confirm `gad-c` is the production Edge Box (D11) | — | deployment ownership | edge production cutover | recorded | pending |
 | MA-9 | ~~contract freeze approval~~ → **D13 resolved** by human directive: edge brain is target authority for transcription/chat/memory/tasks; full-absorption direction confirmed. Remaining open: none material | — | — | — | — | **done** |
+| MA-10 | Build and run the **thoth macOS dev bundle** (`omi-*`/dev identity, never replacing production Omi/Omi Beta) on the MacBook on the same LAN as gad-c; grant mic/screen permissions | MacBook | D18 first platform | OMI-F6 acceptance | dev app signs in against gad-c edge | pending |
+| MA-11 | Approve an **egress-denied test network namespace** on gad-c (LAN + cloud relay only) for the OMI-N1 lane | gad-c | prove no Omi/OpenAI/Google model calls | OMI-N1 | `ip netns` lane runs S2 suite | pending |
+| MA-12 | Approve the **Railway profile flip** plan (`RAILWAY_MINIMIZATION.md`) when S2 passes — not this iteration | Railway | D15.3 | S5 cutover | approval recorded in DECISIONS | not yet requested |
 
 ## Credential setup (local only)
 

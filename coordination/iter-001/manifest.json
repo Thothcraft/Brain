@@ -43,6 +43,7 @@
       "PRODUCT_SPEC.md",
       "DECISIONS.md",
       "MANUAL_ACTIONS.md",
+      "RAILWAY_MINIMIZATION.md",
       "REQUIREMENTS.yaml",
       "assignments/",
       "contracts/",
