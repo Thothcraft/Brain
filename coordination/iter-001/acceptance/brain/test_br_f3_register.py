@@ -9,14 +9,14 @@ pytestmark = [pytest.mark.req("BR-F3"), pytest.mark.lane("inproc")]
 @pytest.mark.parametrize("kind", ["edge", "node"])
 def test_register_response_contract(cloud, kind):
     reg = brain.register(cloud, kind, f"acc-{kind}-1")
-    validate(reg, schema("edge-register")["properties"]["response"])
+    validate(reg, schema("edge-register")["definitions"]["response"])
     assert reg["node_id"] and reg["token"]
     if kind == "node":
         assert reg["mqtt"]["username"] == reg["node_id"] and reg["mqtt"]["password"]
 
 
 def test_register_requires_bearer(cloud):
-    assert cloud.post("/v1/edge/register", json={"kind": "node", "name": "x"}).status_code == 401
+    assert cloud.post("/v1/edge/register", json={"kind": "node", "name": "x", "hostname": "x.local"}).status_code == 401
 
 
 def test_nodes_list_contains_registered(cloud):

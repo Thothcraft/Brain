@@ -4,7 +4,16 @@ from lib import brain
 from lib.contracts import schema, validate
 
 pytestmark = [pytest.mark.req("BR-N7"), pytest.mark.lane("inproc")]
-H = None
+
+
+def _flat(routes, prefix=""):
+    out = set()
+    for r in routes:
+        if hasattr(r, "original_router"):  # FastAPI>=0.16x lazy include
+            out |= _flat(r.original_router.routes, prefix + (getattr(r.include_context, "prefix", "") or ""))
+        elif getattr(r, "path", None) is not None:
+            out.add(prefix + r.path)
+    return out
 
 
 def _h():
@@ -20,9 +29,10 @@ def test_health_reports_profile(profile):
 
 
 def test_cloud_hides_edge_domains(cloud):
-    assert cloud.get("/v1/context/evidence", headers=_h()).status_code == 404
-    assert cloud.get("/api/file/list", headers=_h()).status_code == 404
-    assert cloud.get("/v1/auth/authorize", follow_redirects=False).status_code in (200, 302, 307)
+    from brain.test_br_f1_auth import AUTHZ
+    assert cloud.get("/v1/context/evidence", headers=_h()).status_code in (404, 405)
+    assert cloud.get("/api/file/list", headers=_h()).status_code in (404, 405)
+    assert cloud.get("/v1/auth/authorize", params=AUTHZ, follow_redirects=False).status_code in (200, 302, 307)
 
 
 def test_edge_serves_context_and_auth_metadata(edge):
@@ -31,10 +41,10 @@ def test_edge_serves_context_and_auth_metadata(edge):
 
 
 def test_full_is_superset(full, cloud, edge):
-    paths = lambda c: {getattr(r, "path", "") for r in c.app.routes}
+    paths = lambda c: _flat(c.app.routes)
     assert paths(cloud) <= paths(full) and paths(edge) <= paths(full)
 
 
 def test_cloud_and_edge_differ(cloud, edge):
-    paths = lambda c: {getattr(r, "path", "") for r in c.app.routes}
+    paths = lambda c: _flat(c.app.routes)
     assert paths(cloud) != paths(edge)

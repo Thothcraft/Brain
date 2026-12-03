@@ -31,8 +31,8 @@ def boot() -> dict:
     os.environ.setdefault("SECRET_KEY", "acceptance-secret-not-real")
     os.environ.setdefault("SESSION_SECRET", "acceptance-session-not-real")
     os.environ.setdefault("JWT_PRIVATE_KEY_PEM", _rsa_pem())
-    os.environ.setdefault("GOOGLE_CLIENT_ID", "acceptance.apps.googleusercontent.com")
-    os.environ.setdefault("GOOGLE_CLIENT_SECRET", "acceptance-not-real")
+    os.environ.setdefault("GOOGLE_OAUTH_CLIENT_ID", "acceptance.apps.googleusercontent.com")
+    os.environ.setdefault("GOOGLE_OAUTH_CLIENT_SECRET", "acceptance-not-real")
     os.environ.setdefault("EDGE_DATA_DIR", str(tmp / "edge"))
     os.environ.setdefault("RELAY_TIMEOUT_S", "30")
     sys.path.insert(0, str(BRAIN))
@@ -87,6 +87,6 @@ def bearer(tok: str) -> dict:
 
 
 def register(c, kind: str, name: str, uid: int = 1) -> dict:
-    r = c.post("/v1/edge/register", json={"kind": kind, "name": name}, headers=bearer(user_token(uid)))
+    r = c.post("/v1/edge/register", json={"kind": kind, "name": name, "hostname": f"{name}.local"}, headers=bearer(user_token(uid)))
     assert r.status_code in (200, 201), r.text
     return r.json()
