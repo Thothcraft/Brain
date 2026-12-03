@@ -1,0 +1,199 @@
+# REQUIREMENTS — iter-001
+# Stable IDs. owner ∈ {agent0,agent1,agent2,agent3,agent4,human}
+# status ∈ {draft,frozen,implemented,verified,blocked,dropped}
+# Freeze: agent0 froze this file at handoff; changes need agent0 + (material) human.
+
+iteration: iter-001
+frozen_by: agent0
+frozen_at: "2026-12-03"
+
+requirements:
+
+  # ---- carried repo requirements (IDs preserved from repo docs) ----
+  - id: BR-F1
+    intent: Google-only sign-in via OAuth broker; password endpoints 410
+    owner: agent2
+    priority: must
+    status: implemented-pending-verify   # exists on main; keep working
+    acceptance:
+      - "GET /v1/auth/authorize returns Google URL; callback+token round-trip on test account"
+      - "POST password login → 410"
+    depends: []
+
+  - id: BR-F2
+    intent: RS256 JWTs + JWKS so edges validate offline; legacy HS256 accepted
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "GET /v1/auth/jwks.json → keys[{kty:RSA,n,e,kid,alg:RS256,use:sig}]"
+      - "fresh token verifies offline against JWKS"
+      - "legacy HS256 token still accepted until expiry"
+    depends: [BR-F1]
+
+  - id: BR-F3
+    intent: register edge brains + room nodes, issue scoped tokens
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "POST /v1/edge/register {kind:edge|node} → {node_id,token,mqtt{username,password}}"
+      - "node token verifies; 401 without bearer; GET /v1/edge/nodes lists it"
+    depends: [BR-F2]
+
+  - id: BR-F4
+    intent: relay app requests to user edge over edge-initiated WSS tunnel
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "WS /edge/tunnel accepts edge token, rejects node token"
+      - "ANY /v1/relay/health round-trips through live tunnel"
+      - "503 {'detail':'edge offline'} with no tunnel; 504 after 30s"
+    depends: [BR-F3]
+
+  - id: BR-F6
+    intent: ingest node MQTT events into edge context store
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "thoth/<node>/occupancy.v1 envelope → context evidence row"
+      - "malformed envelope rejected, no crash"
+    depends: [IOT-F1]
+
+  - id: BR-F15
+    intent: all existing app-compat endpoints keep working under edge profile
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance: ["existing app-compat suite green under BRAIN_PROFILE=edge"]
+    depends: []
+
+  - id: BR-N7
+    intent: every router declares profile; tests assert gating
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "BRAIN_PROFILE=cloud → context/files route 404, /v1/auth/authorize 200"
+      - "BRAIN_PROFILE=edge → both respond; full → all respond"
+    depends: []
+
+  - id: IOT-F1
+    intent: room nodes publish occupancy evidence over MQTT to edge ≤2s
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "edge_bus publishes occupancy.v1 envelope to thoth/<node>/… on live sense loop"
+      - "measured capture→broker latency ≤2s on LAN"
+    depends: []
+
+  - id: IOT-F2
+    intent: nodes keep recording when edge unreachable, backfill on reconnect
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "broker killed → local recording continues; on restart, retained/buffered events delivered once (dedup)"
+    depends: [IOT-F1]
+
+  - id: IOT-F11
+    intent: nodes execute edge actuation commands, report status
+    owner: agent2
+    priority: should
+    status: frozen
+    acceptance:
+      - "thoth/<node>/cmd/actuate → actuator invoked → ack w/ explicit success|failure"
+      - "unknown action → error ack"
+    depends: [IOT-F1]
+
+  - id: WSP-F1a
+    intent: versioned MQTT envelope schema + fixtures published in whispy contracts
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "contracts/schemas/mqtt-envelope.schema.json + one fixture per published subject"
+      - "fixtures validate against schema in whispy tests"
+    depends: []
+
+  # ---- milestone requirements (first vertical slice) ----
+  - id: MS-1
+    intent: registered Room1 emits real authorized occupancy event → edge ingests/stores/queries it
+    owner: agent2
+    priority: must
+    status: frozen
+    hardware: [Room1]
+    acceptance:
+      - "live occupancy.v1 on broker → context row queryable via API within 2s"
+    depends: [IOT-F1, BR-F6, BR-F3]
+
+  - id: MS-2
+    intent: MacBook/mobile client renders the event
+    owner: agent3
+    priority: must
+    status: frozen
+    hardware: [MacBook-or-mobile]
+    acceptance: ["client shows event on Activity lane w/ source+confidence"]
+    depends: [MS-1]
+
+  - id: MS-3
+    intent: local LLM answers a question grounded in that event
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "chat query → tool/context fetch of the event → answer cites it; runs with cloud disconnected"
+    depends: [MS-1, BR-F6]
+
+  - id: MS-4
+    intent: authenticated Whispy creates harmless task w/ synthetic fixture → checksum artifact → client downloads
+    owner: agent2
+    priority: must
+    status: frozen
+    acceptance:
+      - "POST task → workspace layout per spec → result.json + sha256 artifact"
+      - "client downloads artifact; checksum verified"
+      - "wrong-scope token rejected"
+    depends: [BR-F2, BR-F3]
+
+  - id: MS-5
+    intent: watch displays privacy-safe task-completion notification
+    owner: agent3
+    priority: must
+    status: frozen
+    hardware: [watch, phone-or-room1-gateway]
+    acceptance:
+      - "task completion → notification envelope → observed state=displayed on watch"
+      - "body privacy-filtered; 'gateway accepted' never counts as displayed"
+    depends: [MS-4]
+
+  - id: MS-6
+    intent: slice works during cloud disconnect w/ valid cached creds; recovery+dedup; wrong-scope rejection; no regressions
+    owner: agent4
+    priority: must
+    status: frozen
+    acceptance:
+      - "cloud blackholed: MS-1..MS-4 still pass; reconnect → no dup events"
+      - "node token cannot call user APIs; expired JWT rejected"
+      - "pre-existing suites not worse than recorded baseline"
+    depends: [MS-1..MS-5]
+
+  # ---- coordination requirements ----
+  - id: IT-C1
+    intent: frozen acceptance suite exists before implementation starts
+    owner: agent1
+    priority: must
+    status: frozen
+    acceptance: ["acceptance/ pinned at a SHA recorded in manifest.json before agent2/3 begin"]
+    depends: []
+
+  - id: IT-C2
+    intent: baseline test suite re-run + failures triaged
+    owner: agent1
+    priority: must
+    status: frozen
+    acceptance: ["brain+room-node+whispy suites run; K1/K2 classified real-fail vs env"]
+    depends: [MA-1..3]

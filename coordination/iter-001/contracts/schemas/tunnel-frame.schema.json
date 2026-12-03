@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/tunnel-frame/v1",
+  "title": "WS /edge/tunnel frames (edge-initiated; kind=edge token only)",
+  "oneOf": [
+    {
+      "title": "request (cloud→edge)",
+      "type": "object",
+      "required": ["id", "method", "path"],
+      "properties": {
+        "id": {"type": "string"},
+        "method": {"enum": ["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"]},
+        "path": {"type": "string", "pattern": "^/"},
+        "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+        "body_b64": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    {
+      "title": "response (edge→cloud)",
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": {"type": "string"},
+        "status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+        "body_b64": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    {
+      "title": "ping keepalive (edge→cloud, every 20s)",
+      "type": "object",
+      "required": ["type"],
+      "properties": {"type": {"const": "ping"}}
+    }
+  ]
+}

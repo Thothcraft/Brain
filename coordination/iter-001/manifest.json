@@ -1,0 +1,52 @@
+{
+  "iteration": "iter-001",
+  "stage": "coordination-complete-pending-push",
+  "created_by": "agent0",
+  "created_at": "2026-12-03",
+  "team_root": "/home/gad/Desktop/thothcraft",
+  "coordination": {
+    "repo": "Thothcraft/thothcraft-brain",
+    "branch": "team/iter-001/coordination",
+    "dir": "coordination/iter-001",
+    "github_pushed": false,
+    "blocked_by": "MA-4"
+  },
+  "base_commits": {
+    "thothcraft-brain": "519d5a913af81c9162a3d4c118ff12797e588c75",
+    "thothcraft-iot": "cdc07b42b62fd297e1e9e71f2bf291ada978b6ad",
+    "whispy": "bd9802b97881c7a5060be7506dc9c0411df22c4e",
+    "thothcraft-apps": "b08597ddf0c5d5c76615fd069a470255c0877512"
+  },
+  "remotes": {
+    "thothcraft-brain": "https://github.com/Thothcraft/thothcraft-brain.git",
+    "thothcraft-iot": "https://github.com/Thothcraft/thothcraft-iot.git",
+    "whispy": "https://github.com/Thothcraft/whispy.git",
+    "thothcraft-apps": "https://github.com/Thothcraft/thothcraft-apps.git"
+  },
+  "contract_version": "iter-001-contracts-v1",
+  "test_sha": null,
+  "test_sha_note": "to be pinned by Agent 1 and recorded by Agent 0",
+  "dependency_versions": {
+    "python": ">=3.11 (CI 3.11/3.12; box has 3.14)",
+    "node": ">=20 (desktop/windows requires Node 22 + pnpm 10)",
+    "flutter": "per app/pubspec + test.sh bootstrap",
+    "paho-mqtt": ">=2",
+    "docker-compose": "v2 (pending install, MA-1)"
+  },
+  "owners": {
+    "agent0": ["manifest.json", "SYSTEM_STATE.md", "TARGET_ARCHITECTURE.md", "PRODUCT_SPEC.md", "DECISIONS.md", "MANUAL_ACTIONS.md", "REQUIREMENTS.yaml", "assignments/", "contracts/", "handoffs/00-coordinator.md", "release-candidate.json"],
+    "agent1": ["acceptance/", "handoffs/01-tests.md"],
+    "agent2": ["thothcraft-brain!coordination", "thothcraft-iot", "whispy", "handoffs/02-backend.md"],
+    "agent3": ["thothcraft-apps", "handoffs/03-apps.md"],
+    "agent4": ["VERIFICATION_REPORT.md", "machine-readable reports"]
+  },
+  "handoffs": {
+    "00-coordinator.md": "handoffs/00-coordinator.md",
+    "01-tests.md": "pending agent1",
+    "02-backend.md": "pending agent2",
+    "03-apps.md": "pending agent3",
+    "04-verification.md": "pending agent4"
+  },
+  "requirements_frozen": ["BR-F1..F4,F6,F15,N7", "IOT-F1,F2,F11", "WSP-F1a", "MS-1..MS-6", "IT-C1,C2"],
+  "manual_actions_open": ["MA-1","MA-2","MA-3","MA-4","MA-5","MA-6","MA-7","MA-8","MA-9"]
+}

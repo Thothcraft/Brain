@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/task-manifest/v1",
+  "title": "tasks/<UTC>_<id>/manifest.json — frozen status vocabulary",
+  "type": "object",
+  "required": ["schema", "task_id", "title", "goal", "created_at", "requester", "permissions"],
+  "properties": {
+    "schema": {"const": "task-manifest/v1"},
+    "task_id": {"type": "string"},
+    "title": {"type": "string"},
+    "goal": {"type": "string"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "requester": {"type": "object", "required": ["subject", "scopes"],
+      "properties": {"subject": {"type": "string"}, "scopes": {"type": "array", "items": {"type": "string"}}}},
+    "permissions": {"type": "object",
+      "description": "scoped grants: dirs readable/writable, network allowlist, tool allowlist",
+      "properties": {
+        "read_dirs": {"type": "array", "items": {"type": "string"}},
+        "write_dirs": {"type": "array", "items": {"type": "string"}},
+        "network": {"type": "array", "items": {"type": "string"}},
+        "tools": {"type": "array", "items": {"type": "string"}}
+      }},
+    "limits": {"type": "object",
+      "properties": {"wall_seconds": {"type": "integer"}, "cpu_seconds": {"type": "integer"}, "mem_mb": {"type": "integer"}}},
+    "idempotency_key": {"type": "string"}
+  },
+  "status-vocabulary": {
+    "frozen": ["queued", "preparing", "running", "blocked", "awaiting_approval",
+               "retrying", "completed", "failed", "cancelled", "unknown"],
+    "note": "unknown = interrupted non-idempotent effect pending reconciliation; never blind-replay"
+  }
+}

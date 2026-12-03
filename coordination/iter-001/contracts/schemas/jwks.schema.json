@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/jwks/v1",
+  "title": "JWKS (GET /v1/auth/jwks.json)",
+  "type": "object",
+  "required": ["keys"],
+  "properties": {
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kty", "n", "e", "kid", "alg", "use"],
+        "properties": {
+          "kty": {"const": "RSA"},
+          "n": {"type": "string"},
+          "e": {"type": "string"},
+          "kid": {"type": "string"},
+          "alg": {"const": "RS256"},
+          "use": {"const": "sig"}
+        }
+      }
+    }
+  }
+}

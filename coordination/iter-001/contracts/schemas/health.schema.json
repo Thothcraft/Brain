@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thothcraft/contracts/health/v1",
+  "title": "Brain health (GET /health) — used for edge discovery",
+  "type": "object",
+  "required": ["ok", "profile", "version"],
+  "properties": {
+    "ok": {"type": "boolean", "const": true},
+    "profile": {"enum": ["cloud", "edge", "full"]},
+    "version": {"type": "string"}
+  },
+  "additionalProperties": true
+}
